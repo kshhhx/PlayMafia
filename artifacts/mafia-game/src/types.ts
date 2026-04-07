@@ -1,0 +1,83 @@
+export type RoleId = "bystander" | "detective" | "nurse" | "thug" | "godfather";
+export type Faction = "civilian" | "mafia";
+export type PhaseType = "lobby" | "role-reveal" | "night" | "day" | "day-voting" | "elimination" | "end";
+
+export interface PlayerView {
+  id: string;
+  name: string;
+  isAlive: boolean;
+  isSilenced: boolean;
+  isConnected: boolean;
+  isHost: boolean;
+}
+
+export interface SuspicionEntry {
+  playerId: string;
+  playerName: string;
+  count: number;
+}
+
+export interface NightEliminatedInfo {
+  playerName: string;
+}
+
+export interface NightSilencedInfo {
+  playerName: string;
+}
+
+export interface EliminationEvent {
+  type: "night-kill" | "day-vote";
+  playerId: string;
+  playerName: string;
+  round: number;
+}
+
+export interface RoomPublicState {
+  code: string;
+  hostId: string;
+  phase: PhaseType;
+  round: number | null;
+  paused: boolean;
+  players: PlayerView[];
+
+  nightProgress?: { submitted: number; total: number };
+  mafiaKillVotes?: Record<string, string>;
+
+  suspicionBoard?: SuspicionEntry[];
+  nightEliminated?: NightEliminatedInfo | null;
+  nightSilenced?: NightSilencedInfo | null;
+
+  dayVoteLabel?: string;
+  dayVoteEligibleTargets?: string[];
+  dayVoteMyVote?: string | null;
+  dayVoteProgress?: { submitted: number; total: number };
+  dayVoteResults?: Record<string, number> | null;
+
+  eliminationEvent?: EliminationEvent | null;
+
+  winner?: "civilian" | "mafia";
+  endRoles?: Record<string, RoleId>;
+}
+
+export interface RoleRevealInfo {
+  roleId: RoleId;
+  roleName: string;
+  roleDescription: string;
+  faction: Faction;
+  mafiaTeammates: Array<{ id: string; name: string }> | null;
+}
+
+export interface DetectiveResult {
+  targetId: string;
+  targetName: string;
+  verdict: "mafia" | "not-mafia";
+}
+
+export interface LobbyJoinResponse {
+  ok: boolean;
+  error?: string;
+  sessionId?: string;
+  playerId?: string;
+  roomCode?: string;
+  state?: RoomPublicState;
+}

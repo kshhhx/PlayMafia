@@ -1,0 +1,249 @@
+import React, {
+  createContext,
+  useContext,
+  useEffect,
+  useRef,
+  useState,
+  useCallback,
+} from "react";
+import { getSocket } from "@/lib/socket";
+import type {
+  RoomPublicState,
+  RoleRevealInfo,
+  DetectiveResult,
+  LobbyJoinResponse,
+} from "@/types";
+
+const SESSION_KEY = "mafia_session_id";
+
+interface GameContextValue {
+  connected: boolean;
+  sessionId: string | null;
+  playerId: string | null;
+  roomCode: string | null;
+  roomState: RoomPublicState | null;
+  myRole: RoleRevealInfo | null;
+  detectiveResults: DetectiveResult[];
+  error: string | null;
+  revoteNotice: string | null;
+  clearError: () => void;
+  createRoom: (playerName: string) => Promise<LobbyJoinResponse>;
+  joinRoom: (roomCode: string, playerName: string) => Promise<LobbyJoinResponse>;
+  startGame: () => void;
+  submitNightAction: (payload: {
+    suspicionVote?: string;
+    roleAction?: string;
+    mafiaKillVote?: string;
+  }) => void;
+  startDayVote: () => void;
+  submitDayVote: (vote: string) => void;
+  pauseGame: () => void;
+  resumeGame: () => void;
+  endGame: () => void;
+  leaveRoom: () => void;
+}
+
+const GameContext = createContext<GameContextValue | null>(null);
+
+export function GameProvider({ children }: { children: React.ReactNode }) {
+  const [connected, setConnected] = useState(false);
+  const [sessionId, setSessionId] = useState<string | null>(null);
+  const [playerId, setPlayerId] = useState<string | null>(null);
+  const [roomCode, setRoomCode] = useState<string | null>(null);
+  const [roomState, setRoomState] = useState<RoomPublicState | null>(null);
+  const [myRole, setMyRole] = useState<RoleRevealInfo | null>(null);
+  const [detectiveResults, setDetectiveResults] = useState<DetectiveResult[]>([]);
+  const [error, setError] = useState<string | null>(null);
+  const [revoteNotice, setRevoteNotice] = useState<string | null>(null);
+
+  const rejoinAttempted = useRef(false);
+
+  useEffect(() => {
+    const socket = getSocket();
+
+    const onConnect = () => {
+      setConnected(true);
+      if (!rejoinAttempted.current) {
+        rejoinAttempted.current = true;
+        const savedId = sessionStorage.getItem(SESSION_KEY);
+        if (savedId) {
+          socket.emit("lobby:rejoin", { sessionId: savedId }, (res: LobbyJoinResponse) => {
+            if (res.ok && res.sessionId && res.playerId && res.roomCode) {
+              sessionStorage.setItem(SESSION_KEY, res.sessionId);
+              setSessionId(res.sessionId);
+              setPlayerId(res.playerId);
+              setRoomCode(res.roomCode);
+              if (res.state) setRoomState(res.state);
+            } else {
+              sessionStorage.removeItem(SESSION_KEY);
+            }
+          });
+        }
+      }
+    };
+
+    const onDisconnect = () => {
+      setConnected(false);
+    };
+
+    const onRoomState = (state: RoomPublicState) => {
+      setRoomState(state);
+    };
+
+    const onRoleReveal = (info: RoleRevealInfo) => {
+      setMyRole(info);
+    };
+
+    const onDetectiveResult = (result: DetectiveResult) => {
+      setDetectiveResults((prev) => [...prev, result]);
+    };
+
+    const onRoomError = ({ message }: { message: string }) => {
+      setError(message);
+    };
+
+    const onDayRevote = ({ label }: { label: string }) => {
+      setRevoteNotice(label);
+      setTimeout(() => setRevoteNotice(null), 5000);
+    };
+
+    socket.on("connect", onConnect);
+    socket.on("disconnect", onDisconnect);
+    socket.on("room:state", onRoomState);
+    socket.on("role:reveal", onRoleReveal);
+    socket.on("detective:result", onDetectiveResult);
+    socket.on("room:error", onRoomError);
+    socket.on("day:revote", onDayRevote);
+
+    if (socket.connected) {
+      onConnect();
+    }
+
+    return () => {
+      socket.off("connect", onConnect);
+      socket.off("disconnect", onDisconnect);
+      socket.off("room:state", onRoomState);
+      socket.off("role:reveal", onRoleReveal);
+      socket.off("detective:result", onDetectiveResult);
+      socket.off("room:error", onRoomError);
+      socket.off("day:revote", onDayRevote);
+    };
+  }, []);
+
+  const createRoom = useCallback((playerName: string): Promise<LobbyJoinResponse> => {
+    return new Promise((resolve) => {
+      const socket = getSocket();
+      socket.emit("lobby:create", { playerName }, (res: LobbyJoinResponse) => {
+        if (res.ok && res.sessionId && res.playerId && res.roomCode) {
+          sessionStorage.setItem(SESSION_KEY, res.sessionId);
+          setSessionId(res.sessionId);
+          setPlayerId(res.playerId);
+          setRoomCode(res.roomCode);
+          if (res.state) setRoomState(res.state);
+        } else if (res.error) {
+          setError(res.error);
+        }
+        resolve(res);
+      });
+    });
+  }, []);
+
+  const joinRoom = useCallback((code: string, playerName: string): Promise<LobbyJoinResponse> => {
+    return new Promise((resolve) => {
+      const socket = getSocket();
+      socket.emit("lobby:join", { roomCode: code, playerName }, (res: LobbyJoinResponse) => {
+        if (res.ok && res.sessionId && res.playerId && res.roomCode) {
+          sessionStorage.setItem(SESSION_KEY, res.sessionId);
+          setSessionId(res.sessionId);
+          setPlayerId(res.playerId);
+          setRoomCode(res.roomCode);
+          if (res.state) setRoomState(res.state);
+        } else if (res.error) {
+          setError(res.error);
+        }
+        resolve(res);
+      });
+    });
+  }, []);
+
+  const startGame = useCallback(() => {
+    getSocket().emit("game:start");
+  }, []);
+
+  const submitNightAction = useCallback((payload: {
+    suspicionVote?: string;
+    roleAction?: string;
+    mafiaKillVote?: string;
+  }) => {
+    getSocket().emit("night:action", payload);
+  }, []);
+
+  const startDayVote = useCallback(() => {
+    getSocket().emit("day:vote:start");
+  }, []);
+
+  const submitDayVote = useCallback((vote: string) => {
+    getSocket().emit("day:vote", { vote });
+  }, []);
+
+  const pauseGame = useCallback(() => {
+    getSocket().emit("host:pause");
+  }, []);
+
+  const resumeGame = useCallback(() => {
+    getSocket().emit("host:resume");
+  }, []);
+
+  const endGame = useCallback(() => {
+    getSocket().emit("host:end");
+  }, []);
+
+  const leaveRoom = useCallback(() => {
+    sessionStorage.removeItem(SESSION_KEY);
+    setSessionId(null);
+    setPlayerId(null);
+    setRoomCode(null);
+    setRoomState(null);
+    setMyRole(null);
+    setDetectiveResults([]);
+    setError(null);
+    rejoinAttempted.current = false;
+  }, []);
+
+  const clearError = useCallback(() => setError(null), []);
+
+  return (
+    <GameContext.Provider
+      value={{
+        connected,
+        sessionId,
+        playerId,
+        roomCode,
+        roomState,
+        myRole,
+        detectiveResults,
+        error,
+        revoteNotice,
+        clearError,
+        createRoom,
+        joinRoom,
+        startGame,
+        submitNightAction,
+        startDayVote,
+        submitDayVote,
+        pauseGame,
+        resumeGame,
+        endGame,
+        leaveRoom,
+      }}
+    >
+      {children}
+    </GameContext.Provider>
+  );
+}
+
+export function useGame(): GameContextValue {
+  const ctx = useContext(GameContext);
+  if (!ctx) throw new Error("useGame must be used within GameProvider");
+  return ctx;
+}

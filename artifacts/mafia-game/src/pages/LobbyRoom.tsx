@@ -1,0 +1,132 @@
+import { useEffect } from "react";
+import { useLocation } from "wouter";
+import { useGame } from "@/contexts/GameContext";
+
+export function LobbyRoom() {
+  const [, navigate] = useLocation();
+  const { roomState, playerId, startGame, leaveRoom, error, clearError } = useGame();
+
+  useEffect(() => {
+    if (!roomState) {
+      navigate("/");
+    }
+  }, [roomState, navigate]);
+
+  if (!roomState) return null;
+
+  const isHost = roomState.hostId === playerId;
+  const playerCount = roomState.players.length;
+  const canStart = playerCount >= 6 && playerCount <= 12;
+
+  function handleLeave() {
+    leaveRoom();
+    navigate("/");
+  }
+
+  return (
+    <div className="min-h-screen bg-background flex flex-col items-center justify-center p-6">
+      <div className="max-w-sm w-full space-y-6">
+        {/* Header */}
+        <div className="text-center space-y-3">
+          <div className="noir-type text-xs tracking-widest text-[hsl(43_74%_49%/0.6)] uppercase">
+            Waiting Room
+          </div>
+          <h1 className="noir-headline text-2xl gold-text">The Parlour</h1>
+          <div className="space-y-1">
+            <div className="noir-type text-xs text-[hsl(35_15%_45%)] uppercase tracking-widest">
+              Room Code
+            </div>
+            <div className="room-code">{roomState.code}</div>
+            <p className="text-[hsl(35_15%_40%)] text-xs mt-1">
+              Share this code with your players
+            </p>
+          </div>
+        </div>
+
+        {/* Player list */}
+        <div className="noir-card p-4 space-y-3">
+          <div className="flex items-center justify-between">
+            <span className="noir-type text-xs tracking-widest text-[hsl(35_15%_45%)] uppercase">
+              Players
+            </span>
+            <span className="noir-type text-xs text-[hsl(43_74%_49%/0.7)]">
+              {playerCount} / 12
+            </span>
+          </div>
+
+          <div className="space-y-1.5">
+            {roomState.players.map((p) => (
+              <div
+                key={p.id}
+                className="flex items-center justify-between py-1.5 px-2 rounded-sm"
+                style={{ background: "hsl(20 18% 10%)" }}
+              >
+                <div className="flex items-center gap-2">
+                  <div
+                    className="w-1.5 h-1.5 rounded-full"
+                    style={{
+                      background: p.isConnected
+                        ? "hsl(120 50% 45%)"
+                        : "hsl(35 15% 35%)",
+                    }}
+                  />
+                  <span className={`text-base ${p.id === playerId ? "gold-text font-semibold" : "text-[hsl(40_30%_72%)]"}`}>
+                    {p.name}
+                    {p.id === playerId && " (you)"}
+                  </span>
+                </div>
+                <div className="flex items-center gap-2">
+                  {p.isHost && (
+                    <span className="noir-type text-xs text-[hsl(43_74%_49%/0.7)] uppercase tracking-wide">
+                      host
+                    </span>
+                  )}
+                </div>
+              </div>
+            ))}
+          </div>
+
+          {playerCount < 6 && (
+            <p className="text-[hsl(35_15%_45%)] text-sm text-center">
+              Need at least 6 players to begin. ({6 - playerCount} more)
+            </p>
+          )}
+        </div>
+
+        {/* Error */}
+        {error && (
+          <div className="noir-card p-3 border-[hsl(0_65%_35%/0.4)]">
+            <p className="blood-text text-sm">{error}</p>
+            <button className="text-xs text-[hsl(35_15%_45%)] mt-1" onClick={clearError}>
+              Dismiss
+            </button>
+          </div>
+        )}
+
+        {/* Actions */}
+        {isHost ? (
+          <div className="space-y-3">
+            <button
+              className="btn-gold w-full py-3"
+              onClick={startGame}
+              disabled={!canStart}
+            >
+              {!canStart ? `Need ${6 - playerCount} more player${6 - playerCount !== 1 ? "s" : ""}` : "Start Game"}
+            </button>
+            <p className="text-[hsl(35_15%_40%)] text-xs text-center">
+              Roles will be assigned automatically (6–12 players)
+            </p>
+          </div>
+        ) : (
+          <p className="text-[hsl(35_15%_50%)] text-center text-sm">
+            Waiting for the host to start the game...
+          </p>
+        )}
+
+        <button className="btn-ghost w-full text-sm" onClick={handleLeave}>
+          Leave Room
+        </button>
+      </div>
+    </div>
+  );
+}

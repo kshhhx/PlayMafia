@@ -1,0 +1,392 @@
+@import "tailwindcss";
+@import "tw-animate-css";
+
+@custom-variant dark (&:is(.dark *));
+
+@theme inline {
+  --color-background: hsl(var(--background));
+  --color-foreground: hsl(var(--foreground));
+  --color-border: hsl(var(--border));
+  --color-input: hsl(var(--input));
+  --color-ring: hsl(var(--ring));
+
+  --color-card: hsl(var(--card));
+  --color-card-foreground: hsl(var(--card-foreground));
+  --color-card-border: hsl(var(--card-border));
+
+  --color-popover: hsl(var(--popover));
+  --color-popover-foreground: hsl(var(--popover-foreground));
+  --color-popover-border: hsl(var(--popover-border));
+
+  --color-primary: hsl(var(--primary));
+  --color-primary-foreground: hsl(var(--primary-foreground));
+  --color-primary-border: var(--primary-border);
+
+  --color-secondary: hsl(var(--secondary));
+  --color-secondary-foreground: hsl(var(--secondary-foreground));
+  --color-secondary-border: var(--secondary-border);
+
+  --color-muted: hsl(var(--muted));
+  --color-muted-foreground: hsl(var(--muted-foreground));
+  --color-muted-border: var(--muted-border);
+
+  --color-accent: hsl(var(--accent));
+  --color-accent-foreground: hsl(var(--accent-foreground));
+  --color-accent-border: var(--accent-border);
+
+  --color-destructive: hsl(var(--destructive));
+  --color-destructive-foreground: hsl(var(--destructive-foreground));
+  --color-destructive-border: var(--destructive-border);
+
+  --font-sans: var(--app-font-sans);
+  --font-serif: var(--app-font-serif);
+  --font-mono: var(--app-font-mono);
+
+  --radius-sm: calc(var(--radius) - 4px);
+  --radius-md: calc(var(--radius) - 2px);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) + 4px);
+}
+
+:root {
+  --button-outline: rgba(201,162,39,0.2);
+  --badge-outline: rgba(201,162,39,0.1);
+  --opaque-button-border-intensity: -8;
+  --elevate-1: rgba(201,162,39,0.05);
+  --elevate-2: rgba(201,162,39,0.1);
+
+  /* Noir dark theme — always dark */
+  --background: 20 18% 5%;
+  --foreground: 40 30% 85%;
+
+  --border: 35 25% 18%;
+  --input: 20 18% 10%;
+  --ring: 43 74% 49%;
+
+  --card: 22 18% 8%;
+  --card-foreground: 40 30% 85%;
+  --card-border: 35 25% 15%;
+
+  --popover: 22 18% 8%;
+  --popover-foreground: 40 30% 85%;
+  --popover-border: 35 25% 20%;
+
+  /* Gold primary */
+  --primary: 43 74% 49%;
+  --primary-foreground: 20 18% 5%;
+
+  --secondary: 20 18% 13%;
+  --secondary-foreground: 40 30% 70%;
+
+  --muted: 20 18% 11%;
+  --muted-foreground: 35 15% 50%;
+
+  /* Blood red accent */
+  --accent: 0 65% 35%;
+  --accent-foreground: 40 30% 90%;
+
+  --destructive: 0 65% 35%;
+  --destructive-foreground: 40 30% 90%;
+
+  --sidebar: 20 18% 6%;
+  --sidebar-foreground: 40 30% 75%;
+  --sidebar-border: 35 25% 12%;
+  --sidebar-primary: 43 74% 49%;
+  --sidebar-primary-foreground: 20 18% 5%;
+  --sidebar-accent: 0 65% 35%;
+  --sidebar-accent-foreground: 40 30% 90%;
+  --sidebar-ring: 43 74% 49%;
+
+  --chart-1: 43 74% 49%;
+  --chart-2: 0 65% 35%;
+  --chart-3: 200 50% 45%;
+  --chart-4: 120 40% 35%;
+  --chart-5: 270 40% 45%;
+
+  --app-font-sans: 'Crimson Text', Georgia, serif;
+  --app-font-serif: 'Playfair Display', Georgia, serif;
+  --app-font-mono: 'Special Elite', Menlo, monospace;
+  --radius: 0.25rem;
+
+  --shadow-sm: 0 1px 3px rgba(0,0,0,0.5);
+  --shadow: 0 2px 6px rgba(0,0,0,0.6);
+  --shadow-md: 0 4px 12px rgba(0,0,0,0.7);
+  --shadow-lg: 0 8px 24px rgba(0,0,0,0.8);
+
+  --primary-border: hsl(43 74% 41%);
+  --secondary-border: hsl(20 18% 18%);
+  --muted-border: hsl(20 18% 16%);
+  --accent-border: hsl(0 65% 28%);
+  --destructive-border: hsl(0 65% 28%);
+  --sidebar-primary-border: hsl(43 74% 41%);
+  --sidebar-accent-border: hsl(0 65% 28%);
+}
+
+@layer base {
+  * {
+    @apply border-border;
+  }
+
+  body {
+    @apply bg-background text-foreground antialiased;
+    font-family: 'Crimson Text', Georgia, serif;
+    font-size: 18px;
+  }
+
+  h1, h2, h3, h4, h5, h6 {
+    font-family: 'Playfair Display', Georgia, serif;
+  }
+}
+
+/* ===== NOIR DESIGN SYSTEM ===== */
+
+/* Decorative rule line */
+.noir-rule {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  color: hsl(43 74% 49% / 0.6);
+}
+.noir-rule::before,
+.noir-rule::after {
+  content: '';
+  flex: 1;
+  height: 1px;
+  background: linear-gradient(to right, transparent, hsl(43 74% 49% / 0.4), transparent);
+}
+
+/* Gold ornament border */
+.noir-card {
+  background: hsl(var(--card));
+  border: 1px solid hsl(43 74% 49% / 0.2);
+  box-shadow: 0 0 0 1px hsl(var(--card-border)), 0 4px 20px rgba(0,0,0,0.6);
+}
+
+/* Inset double border */
+.noir-inset {
+  border: 1px solid hsl(43 74% 49% / 0.15);
+  box-shadow: inset 0 0 0 1px hsl(43 74% 49% / 0.08);
+}
+
+/* Headline title */
+.noir-headline {
+  font-family: 'Playfair Display', Georgia, serif;
+  font-weight: 900;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+}
+
+/* Typewriter monospace */
+.noir-type {
+  font-family: 'Special Elite', monospace;
+  letter-spacing: 0.05em;
+}
+
+/* Grain overlay on backgrounds */
+.noir-grain::before {
+  content: '';
+  position: fixed;
+  inset: 0;
+  background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 512 512' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noise'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.65' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noise)' opacity='0.04'/%3E%3C/svg%3E");
+  pointer-events: none;
+  z-index: 999;
+  opacity: 0.4;
+}
+
+/* Gold shimmer text */
+.gold-text {
+  color: hsl(43 74% 49%);
+}
+
+/* Blood red */
+.blood-text {
+  color: hsl(0 65% 50%);
+}
+
+/* Faded out / dead player */
+.player-dead {
+  opacity: 0.4;
+  text-decoration: line-through;
+}
+
+/* Animated pulse for night phase */
+@keyframes nightPulse {
+  0%, 100% { opacity: 0.6; }
+  50% { opacity: 1; }
+}
+
+.night-pulse {
+  animation: nightPulse 3s ease-in-out infinite;
+}
+
+/* Button styles */
+.btn-gold {
+  background: hsl(43 74% 49%);
+  color: hsl(20 18% 5%);
+  border: 1px solid hsl(43 74% 41%);
+  font-family: 'Playfair Display', Georgia, serif;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  padding: 0.6rem 1.5rem;
+  cursor: pointer;
+  transition: background 0.15s, box-shadow 0.15s;
+}
+.btn-gold:hover:not(:disabled) {
+  background: hsl(43 74% 55%);
+  box-shadow: 0 0 12px hsl(43 74% 49% / 0.4);
+}
+.btn-gold:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+.btn-ghost {
+  background: transparent;
+  color: hsl(40 30% 65%);
+  border: 1px solid hsl(35 25% 18%);
+  font-family: 'Crimson Text', Georgia, serif;
+  font-size: 1rem;
+  padding: 0.5rem 1.25rem;
+  cursor: pointer;
+  transition: border-color 0.15s, color 0.15s;
+}
+.btn-ghost:hover:not(:disabled) {
+  border-color: hsl(43 74% 49% / 0.4);
+  color: hsl(40 30% 85%);
+}
+.btn-ghost:disabled {
+  opacity: 0.35;
+  cursor: not-allowed;
+}
+
+.btn-danger {
+  background: hsl(0 65% 30%);
+  color: hsl(40 30% 90%);
+  border: 1px solid hsl(0 65% 25%);
+  font-family: 'Playfair Display', Georgia, serif;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  padding: 0.5rem 1.25rem;
+  cursor: pointer;
+  transition: background 0.15s;
+}
+.btn-danger:hover:not(:disabled) {
+  background: hsl(0 65% 38%);
+}
+.btn-danger:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+/* Vote target button */
+.vote-btn {
+  background: hsl(var(--card));
+  border: 1px solid hsl(35 25% 18%);
+  color: hsl(40 30% 75%);
+  font-family: 'Crimson Text', Georgia, serif;
+  font-size: 1.1rem;
+  padding: 0.65rem 1.25rem;
+  cursor: pointer;
+  transition: all 0.15s;
+  text-align: left;
+  width: 100%;
+}
+.vote-btn:hover:not(:disabled):not(.vote-selected) {
+  border-color: hsl(43 74% 49% / 0.4);
+  color: hsl(40 30% 90%);
+  background: hsl(22 18% 11%);
+}
+.vote-btn.vote-selected {
+  border-color: hsl(43 74% 49%);
+  color: hsl(43 74% 60%);
+  background: hsl(43 74% 49% / 0.08);
+  box-shadow: 0 0 8px hsl(43 74% 49% / 0.2);
+}
+.vote-btn:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+/* Role card faction coloring */
+.faction-civilian {
+  border-color: hsl(200 50% 45% / 0.5) !important;
+}
+.faction-mafia {
+  border-color: hsl(0 65% 35% / 0.5) !important;
+}
+
+/* Input styling */
+.noir-input {
+  background: hsl(20 18% 8%);
+  border: 1px solid hsl(35 25% 20%);
+  color: hsl(40 30% 85%);
+  font-family: 'Crimson Text', Georgia, serif;
+  font-size: 1.1rem;
+  padding: 0.65rem 0.875rem;
+  outline: none;
+  width: 100%;
+  transition: border-color 0.15s, box-shadow 0.15s;
+}
+.noir-input:focus {
+  border-color: hsl(43 74% 49% / 0.6);
+  box-shadow: 0 0 0 2px hsl(43 74% 49% / 0.1);
+}
+.noir-input::placeholder {
+  color: hsl(35 15% 40%);
+}
+
+/* Room code display */
+.room-code {
+  font-family: 'Special Elite', monospace;
+  letter-spacing: 0.35em;
+  font-size: 2rem;
+  color: hsl(43 74% 55%);
+  text-shadow: 0 0 20px hsl(43 74% 49% / 0.4);
+}
+
+/* Night/day phase banners */
+.phase-night {
+  background: linear-gradient(135deg, hsl(240 30% 5%) 0%, hsl(20 18% 5%) 100%);
+}
+.phase-day {
+  background: linear-gradient(135deg, hsl(35 20% 7%) 0%, hsl(20 18% 5%) 100%);
+}
+
+/* Progress bar */
+.progress-track {
+  background: hsl(20 18% 12%);
+  border: 1px solid hsl(35 25% 15%);
+  height: 6px;
+  border-radius: 3px;
+  overflow: hidden;
+}
+.progress-fill {
+  height: 100%;
+  background: linear-gradient(to right, hsl(43 74% 40%), hsl(43 74% 55%));
+  transition: width 0.5s ease;
+}
+
+/* Suspicion vote bar */
+.suspicion-bar {
+  height: 4px;
+  background: linear-gradient(to right, hsl(0 65% 35%), hsl(0 65% 50%));
+  border-radius: 2px;
+  transition: width 0.6s ease;
+}
+
+/* Scrollbar styling */
+::-webkit-scrollbar {
+  width: 4px;
+}
+::-webkit-scrollbar-track {
+  background: hsl(20 18% 7%);
+}
+::-webkit-scrollbar-thumb {
+  background: hsl(35 25% 20%);
+  border-radius: 2px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: hsl(43 74% 49% / 0.4);
+}
