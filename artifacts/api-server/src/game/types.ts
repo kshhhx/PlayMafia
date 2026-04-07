@@ -80,6 +80,10 @@ export type GamePhase =
   | { type: "elimination"; round: number; event: EliminationEvent | null }
   | { type: "end"; winner: Faction; roles: Record<string, RoleId> };
 
+export type PendingTransition =
+  | { type: "to-night"; round: number }
+  | { type: "to-end"; winner: Faction };
+
 export interface Room {
   code: string;
   hostId: string;
@@ -88,5 +92,6 @@ export interface Room {
   history: GameRound[];
   paused: boolean;
   pausedPhase: GamePhase | null;
+  pendingTransition: PendingTransition | null;
   createdAt: number;
 }

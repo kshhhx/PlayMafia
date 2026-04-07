@@ -53,10 +53,6 @@ export function countNightActionsRequired(room: Room): number {
   }).length;
 }
 
-export function countNightActionsRequired2(room: Room): number {
-  return getAlivePlayers(room).length;
-}
-
 export function resolveNightActions(
   room: Room,
   actions: NightActions
