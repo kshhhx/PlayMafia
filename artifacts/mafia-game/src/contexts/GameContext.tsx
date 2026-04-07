@@ -105,6 +105,14 @@ export function GameProvider({ children }: { children: React.ReactNode }) {
       setTimeout(() => setRevoteNotice(null), 5000);
     };
 
+    const onGamePaused = () => {
+      setRoomState((prev) => prev ? { ...prev, paused: true } : prev);
+    };
+
+    const onGameResumed = () => {
+      setRoomState((prev) => prev ? { ...prev, paused: false } : prev);
+    };
+
     socket.on("connect", onConnect);
     socket.on("disconnect", onDisconnect);
     socket.on("room:state", onRoomState);
@@ -112,6 +120,8 @@ export function GameProvider({ children }: { children: React.ReactNode }) {
     socket.on("detective:result", onDetectiveResult);
     socket.on("room:error", onRoomError);
     socket.on("day:revote", onDayRevote);
+    socket.on("game:paused", onGamePaused);
+    socket.on("game:resumed", onGameResumed);
 
     if (socket.connected) {
       onConnect();
@@ -125,6 +135,8 @@ export function GameProvider({ children }: { children: React.ReactNode }) {
       socket.off("detective:result", onDetectiveResult);
       socket.off("room:error", onRoomError);
       socket.off("day:revote", onDayRevote);
+      socket.off("game:paused", onGamePaused);
+      socket.off("game:resumed", onGameResumed);
     };
   }, []);
 

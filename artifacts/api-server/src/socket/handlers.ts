@@ -656,6 +656,7 @@ export function registerHandlers(io: Server, socket: Socket): void {
       room.pausedPhase = room.phase;
 
       io.to(room.code).emit(SERVER_EVENTS.GAME_PAUSED, {});
+      broadcastRoomState(io, room);
       logger.info({ code: room.code }, "Game paused by host");
       if (callback) callback({ ok: true });
     } catch (err) {
@@ -773,6 +774,7 @@ export function registerHandlers(io: Server, socket: Socket): void {
           io.to(room.code).emit(SERVER_EVENTS.GAME_PAUSED, {
             reason: `${player.name} disconnected`,
           });
+          broadcastRoomState(io, room);
         }
       }
     } catch (err) {
