@@ -2,7 +2,6 @@ import React, {
   createContext,
   useContext,
   useEffect,
-  useRef,
   useState,
   useCallback,
 } from "react";
@@ -56,30 +55,29 @@ export function GameProvider({ children }: { children: React.ReactNode }) {
   const [error, setError] = useState<string | null>(null);
   const [revoteNotice, setRevoteNotice] = useState<string | null>(null);
 
-  const rejoinAttempted = useRef(false);
-
   useEffect(() => {
     const socket = getSocket();
 
+    const attemptRejoin = () => {
+      const savedId = sessionStorage.getItem(SESSION_KEY);
+      if (savedId) {
+        socket.emit("lobby:rejoin", { sessionId: savedId }, (res: LobbyJoinResponse) => {
+          if (res.ok && res.sessionId && res.playerId && res.roomCode) {
+            sessionStorage.setItem(SESSION_KEY, res.sessionId);
+            setSessionId(res.sessionId);
+            setPlayerId(res.playerId);
+            setRoomCode(res.roomCode);
+            if (res.state) setRoomState(res.state);
+          } else {
+            sessionStorage.removeItem(SESSION_KEY);
+          }
+        });
+      }
+    };
+
     const onConnect = () => {
       setConnected(true);
-      if (!rejoinAttempted.current) {
-        rejoinAttempted.current = true;
-        const savedId = sessionStorage.getItem(SESSION_KEY);
-        if (savedId) {
-          socket.emit("lobby:rejoin", { sessionId: savedId }, (res: LobbyJoinResponse) => {
-            if (res.ok && res.sessionId && res.playerId && res.roomCode) {
-              sessionStorage.setItem(SESSION_KEY, res.sessionId);
-              setSessionId(res.sessionId);
-              setPlayerId(res.playerId);
-              setRoomCode(res.roomCode);
-              if (res.state) setRoomState(res.state);
-            } else {
-              sessionStorage.removeItem(SESSION_KEY);
-            }
-          });
-        }
-      }
+      attemptRejoin();
     };
 
     const onDisconnect = () => {
@@ -207,7 +205,6 @@ export function GameProvider({ children }: { children: React.ReactNode }) {
     setMyRole(null);
     setDetectiveResults([]);
     setError(null);
-    rejoinAttempted.current = false;
   }, []);
 
   const clearError = useCallback(() => setError(null), []);
