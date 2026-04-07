@@ -39,8 +39,25 @@ export function EndGame() {
     navigate("/");
   }
 
-  const civilians = Object.entries(endRoles).filter(([, r]) => ROLE_FACTION[r as RoleId] === "civilian");
-  const mafioso = Object.entries(endRoles).filter(([, r]) => ROLE_FACTION[r as RoleId] === "mafia");
+  const playerResults = Object.entries(endRoles).map(([pid, role]) => {
+    const player = roomState.players.find((p) => p.id === pid);
+    const faction = ROLE_FACTION[role as RoleId];
+    const won =
+      (isMafiaWin && faction === "mafia") ||
+      (!isMafiaWin && faction === "civilian");
+    return {
+      id: pid,
+      name: player?.name ?? pid,
+      isAlive: player?.isAlive ?? false,
+      role: role as RoleId,
+      faction,
+      won,
+      isMe: pid === playerId,
+    };
+  });
+
+  const winners = playerResults.filter((p) => p.won);
+  const losers = playerResults.filter((p) => !p.won);
 
   return (
     <div className="min-h-screen bg-background flex flex-col items-center justify-center p-6">
@@ -64,66 +81,98 @@ export function EndGame() {
           </p>
         </div>
 
-        {/* Role reveal */}
-        {Object.keys(endRoles).length > 0 && (
-          <div className="noir-card p-5 space-y-4">
+        {/* Per-player outcome summary */}
+        {playerResults.length > 0 && (
+          <div className="noir-card p-5 space-y-4 text-left">
             <div className="noir-type text-xs text-[hsl(43_74%_49%/0.6)] uppercase tracking-widest">
-              The Truth Revealed
+              Player Outcomes
             </div>
 
-            <div className="space-y-4">
-              {/* Mafia */}
-              {mafioso.length > 0 && (
-                <div className="space-y-2">
-                  <div className="flex items-center gap-2 text-xs">
-                    <div className="w-2 h-2 rounded-full bg-[hsl(0_65%_40%)]" />
-                    <span className="blood-text noir-type uppercase tracking-widest">Mafia</span>
-                  </div>
-                  <div className="space-y-1">
-                    {mafioso.map(([pid, role]) => {
-                      const player = roomState.players.find((p) => p.id === pid);
-                      const isMe = pid === playerId;
-                      return (
-                        <div key={pid} className="flex items-center justify-between px-3 py-2 rounded-sm bg-[hsl(0_65%_35%/0.08)] border border-[hsl(0_65%_35%/0.2)]">
-                          <span className={`text-base ${isMe ? "blood-text font-bold" : "text-[hsl(40_30%_70%)]"}`}>
-                            {player?.name ?? pid}{isMe && " (you)"}
-                          </span>
-                          <span className="noir-type text-xs text-[hsl(0_65%_50%/0.7)] uppercase">
-                            {ROLE_LABELS[role as RoleId] ?? role}
-                          </span>
-                        </div>
-                      );
-                    })}
-                  </div>
+            {/* Winners */}
+            {winners.length > 0 && (
+              <div className="space-y-2">
+                <div className="flex items-center gap-2 text-xs">
+                  <div
+                    className="w-2 h-2 rounded-full"
+                    style={{ background: winnerColor }}
+                  />
+                  <span
+                    className="noir-type uppercase tracking-widest"
+                    style={{ color: winnerColor }}
+                  >
+                    Victory
+                  </span>
                 </div>
-              )}
+                <div className="space-y-1">
+                  {winners.map((p) => (
+                    <div
+                      key={p.id}
+                      className="flex items-center justify-between px-3 py-2 rounded-sm"
+                      style={{
+                        background: isMafiaWin
+                          ? "hsl(0 65% 35% / 0.08)"
+                          : "hsl(200 50% 45% / 0.08)",
+                        border: `1px solid ${isMafiaWin ? "hsl(0 65% 35% / 0.2)" : "hsl(200 50% 45% / 0.2)"}`,
+                      }}
+                    >
+                      <div className="flex items-center gap-2">
+                        <span
+                          className={`text-base ${p.isMe ? "font-bold" : "text-[hsl(40_30%_70%)]"}`}
+                          style={p.isMe ? { color: winnerColor } : {}}
+                        >
+                          {p.name}{p.isMe && " (you)"}
+                        </span>
+                        {!p.isAlive && (
+                          <span className="text-xs text-[hsl(35_15%_35%)]">eliminated</span>
+                        )}
+                      </div>
+                      <div className="flex items-center gap-2 text-xs">
+                        <span
+                          className="noir-type uppercase"
+                          style={{ color: winnerColor + "99" }}
+                        >
+                          {ROLE_LABELS[p.role] ?? p.role}
+                        </span>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
 
-              {/* Civilians */}
-              {civilians.length > 0 && (
-                <div className="space-y-2">
-                  <div className="flex items-center gap-2 text-xs">
-                    <div className="w-2 h-2 rounded-full bg-[hsl(200_50%_45%)]" />
-                    <span className="text-[hsl(200_50%_55%)] noir-type uppercase tracking-widest">Civilians</span>
-                  </div>
-                  <div className="space-y-1">
-                    {civilians.map(([pid, role]) => {
-                      const player = roomState.players.find((p) => p.id === pid);
-                      const isMe = pid === playerId;
-                      return (
-                        <div key={pid} className="flex items-center justify-between px-3 py-2 rounded-sm bg-[hsl(200_50%_45%/0.06)] border border-[hsl(200_50%_45%/0.15)]">
-                          <span className={`text-base ${isMe ? "text-[hsl(200_50%_70%)] font-bold" : "text-[hsl(40_30%_70%)]"}`}>
-                            {player?.name ?? pid}{isMe && " (you)"}
-                          </span>
-                          <span className="noir-type text-xs text-[hsl(200_50%_50%/0.7)] uppercase">
-                            {ROLE_LABELS[role as RoleId] ?? role}
-                          </span>
-                        </div>
-                      );
-                    })}
-                  </div>
+            {/* Losers */}
+            {losers.length > 0 && (
+              <div className="space-y-2">
+                <div className="flex items-center gap-2 text-xs">
+                  <div className="w-2 h-2 rounded-full bg-[hsl(35_15%_35%)]" />
+                  <span className="text-[hsl(35_15%_45%)] noir-type uppercase tracking-widest">
+                    Defeat
+                  </span>
                 </div>
-              )}
-            </div>
+                <div className="space-y-1">
+                  {losers.map((p) => (
+                    <div
+                      key={p.id}
+                      className="flex items-center justify-between px-3 py-2 rounded-sm bg-[hsl(20_18%_10%)] border border-[hsl(35_15%_18%)]"
+                    >
+                      <div className="flex items-center gap-2">
+                        <span
+                          className={`text-base ${p.isMe ? "font-bold text-[hsl(40_30%_55%)]" : "text-[hsl(35_15%_45%)]"}`}
+                        >
+                          {p.name}{p.isMe && " (you)"}
+                        </span>
+                        {!p.isAlive && (
+                          <span className="text-xs text-[hsl(35_15%_30%)]">eliminated</span>
+                        )}
+                      </div>
+                      <span className="noir-type text-xs text-[hsl(35_15%_40%)] uppercase">
+                        {ROLE_LABELS[p.role] ?? p.role}
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
           </div>
         )}
 
