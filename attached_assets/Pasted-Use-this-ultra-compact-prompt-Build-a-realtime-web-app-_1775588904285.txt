@@ -1,0 +1,177 @@
+Use this ultra-compact prompt:
+
+⸻
+
+Build a realtime web app for the game ‘Mafia’ where friends in the same room use their own phones/laptops and the platform acts as the moderator.
+ Keep the UI aesthetic with a 1932’s Scarface kind of vibe with a grainy filter 
+MVP constraints
+	•	Web app only
+	•	6-12 players to play
+	•	Host creates lobby, players join by 6 digit alphanumeric room code (quick copy button, auto caps)
+	•	Host manually starts game (players need not press a ready button)
+	•	No role customization in MVP; always use fixed recommended setup by player count
+	•	Use sessionStorage per tab for player identity
+	•	Joining blocked after game starts, except disconnected existing players can rejoin
+	•	Server-authoritative game state
+	•	In-memory store for MVP
+
+Roles
+
+Civilians:
+	•	Bystander
+	•	Detective
+	•	Nurse
+
+Mafia:
+	•	Thug
+	•	Godfather
+
+Fixed setup table
+	•	6: 3 Bystanders, 1 Detective, 2 Thugs
+	•	7: 3 Bystanders, 1 Detective, 1 Nurse, 2 Thugs
+	•	8: 4 Bystanders, 1 Detective, 1 Nurse, 1 Thug, 1 Godfather
+	•	9: 5 Bystanders, 1 Detective, 1 Nurse, 2 Thugs
+	•	10: 5 Bystanders, 1 Detective, 1 Nurse, 2 Thugs, 1 Godfather
+	•	11: 6 Bystanders, 1 Detective, 1 Nurse, 2 Thugs, 1 Godfather
+	•	12: 6 Bystanders, 1 Detective, 1 Nurse, 3 Thugs, 1 Godfather
+
+Hidden info rules
+	•	Each player sees only their own role
+	•	Mafia know mafia teammate names only
+	•	Mafia do not know which teammate is Godfather
+	•	Roles stay hidden until endgame
+	•	Shared player list shows name + status tags: Alive / Dead / Silenced
+	•	Also show connection status with green/red underline on player names
+
+Core flow
+	1.	Role Reveal
+	2.	Night
+	3.	Day
+	4.	Elimination Result
+	5.	Win Check
+	6.	Repeat until End Game
+
+Night
+
+All alive players submit:
+	•	suspicion vote every round
+	•	role action if applicable
+	•	mafia kill vote if mafia
+
+Night actions are simultaneous, then resolved by server.
+
+Suspicion vote:
+	•	all alive players
+	•	self-vote allowed
+	•	abstain allowed
+	•	zero gameplay effect
+	•	shown publicly next day as player name + vote count only
+	•	do not reveal voter identities
+	•	show only players with at least 1 suspicion vote
+
+Detective:
+	•	investigate 1 alive non-self player
+	•	private result only:
+	•	“This player is Mafia”
+	•	“This player is not Mafia”
+
+Nurse:
+	•	protect 1 alive non-self player
+	•	if protected target is mafia kill target, they survive
+
+Godfather:
+	•	also silences 1 alive non-self player
+	•	silenced player cannot vote in next day elimination vote only
+
+Mafia kill:
+	•	mafia vote simultaneously
+	•	mafia can see each other’s kill selections before all lock in
+	•	if majority exists, kill that target
+	•	if tie, randomly pick among tied voted targets only
+
+Day
+
+Show:
+	•	night eliminations with wording: “X has been eliminated”
+	•	silenced player
+	•	suspicion board
+
+No role reveal mid-game.
+
+Discussion:
+	•	no timer
+	•	host has “Start Voting” button
+	•	host can use host controls even if dead
+
+Day vote:
+	•	only alive, non-silenced players can vote
+	•	self-vote allowed
+	•	abstain allowed
+	•	hidden until all votes submitted
+	•	no timer
+
+Tie handling:
+	•	re-vote among tied players only
+	•	no abstain in re-vote
+	•	repeat until consensus
+	•	label clearly: Re-vote 1, Re-vote 2, etc.
+
+Day elimination wording:
+	•	“X was voted out”
+	•	no role reveal
+
+Endgame
+	•	reveal winning faction
+	•	reveal all roles
+	•	show per-player outcome summary
+
+Win conditions
+	•	Civilians win when all Mafia are eliminated
+	•	Mafia win when alive Mafia >= alive Civilians
+
+Host controls
+	•	create lobby
+	•	start game
+	•	pause/resume
+	•	start day voting
+	•	end game and return everyone to lobby
+
+Host gets no hidden-info advantage.
+
+Disconnect handling
+	•	If any required player disconnects during active phase, auto-pause
+	•	Wait for rejoin
+	•	Existing disconnected players can rejoin
+	•	New players cannot join in-progress games
+	•	Host can end current game and return to lobby
+
+UI structure
+
+Routes/screens:
+	•	Home
+	•	Create Lobby
+	•	Join Lobby
+	•	Lobby
+	•	Role Reveal
+	•	Main Game Screen
+	•	End Game
+	•	How to Play
+
+Main Game Screen = one persistent route with sections:
+	•	Night
+	•	Day
+	•	Elimination Result
+
+Show generic progress:
+	•	“6/8 players have performed night action”
+	•	“5/7 day votes submitted”
+
+Only mafia see mafia-specific kill vote progress.
+
+Architecture requirement
+
+Do not build this as a one-off Mafia app. Build:
+	•	reusable platform/lobby/session layer
+	•	pluggable game definition layer
+	•	role registry / RoleDefinition schema
+	•	extensible phase engine
