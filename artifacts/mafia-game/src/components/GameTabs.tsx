@@ -3,7 +3,7 @@ import { useState, type ReactNode } from "react";
 type TabId = "announcements" | "actions" | "identity";
 
 const TAB_LABELS: Record<TabId, string> = {
-  announcements: "Dispatch",
+  announcements: "Announcements",
   actions: "Actions",
   identity: "Identity",
 };

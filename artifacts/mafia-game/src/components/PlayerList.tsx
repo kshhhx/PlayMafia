@@ -6,10 +6,9 @@ import type { PlayerView } from "@/types";
 interface PlayerListProps {
   players: PlayerView[];
   playerId: string | null;
-  showViewRole?: boolean;
 }
 
-export function PlayerList({ players, playerId, showViewRole = true }: PlayerListProps) {
+export function PlayerList({ players, playerId }: PlayerListProps) {
   const { myRole } = useGame();
   const [showRoleOverlay, setShowRoleOverlay] = useState(false);
 
@@ -21,7 +20,9 @@ export function PlayerList({ players, playerId, showViewRole = true }: PlayerLis
           return (
             <div
               key={p.id}
-              className="flex items-center justify-between py-1"
+              className={`flex items-center justify-between py-1 ${isMe && myRole ? "cursor-pointer group" : ""}`}
+              onClick={isMe && myRole ? () => setShowRoleOverlay(true) : undefined}
+              title={isMe && myRole ? "Tap to view your role" : undefined}
             >
               <div className="flex items-center gap-2 min-w-0">
                 <div
@@ -48,13 +49,10 @@ export function PlayerList({ players, playerId, showViewRole = true }: PlayerLis
                 {!p.isAlive && (
                   <span className="text-[hsl(35_15%_30%)] noir-type">eliminated</span>
                 )}
-                {isMe && showViewRole && myRole && p.isAlive && (
-                  <button
-                    className="noir-type text-[hsl(35_15%_42%)] hover:text-[hsl(40_30%_65%)] transition-colors text-xs underline underline-offset-2"
-                    onClick={() => setShowRoleOverlay(true)}
-                  >
-                    my role
-                  </button>
+                {isMe && myRole && (
+                  <span className="noir-type text-[hsl(35_15%_38%)] group-hover:text-[hsl(40_30%_60%)] transition-colors text-xs">
+                    view role
+                  </span>
                 )}
               </div>
             </div>

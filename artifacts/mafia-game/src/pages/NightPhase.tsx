@@ -416,7 +416,7 @@ function DeadPlayerNightView({
         <div className="noir-type text-xs text-[hsl(35_15%_45%)] uppercase tracking-widest mb-1">
           Players
         </div>
-        <PlayerList players={players} playerId={playerId} showViewRole={false} />
+        <PlayerList players={players} playerId={playerId} />
       </div>
     </div>
   );
