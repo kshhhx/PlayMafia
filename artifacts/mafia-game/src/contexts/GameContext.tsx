@@ -113,6 +113,18 @@ export function GameProvider({ children }: { children: React.ReactNode }) {
       setRoomState((prev) => prev ? { ...prev, paused: false } : prev);
     };
 
+    const onNightProgress = ({ submitted, total }: { submitted: number; total: number }) => {
+      setRoomState((prev) => prev ? { ...prev, nightProgress: { submitted, total } } : prev);
+    };
+
+    const onNightMafiaVotes = ({ votes }: { votes: Record<string, string> }) => {
+      setRoomState((prev) => prev ? { ...prev, mafiaKillVotes: votes } : prev);
+    };
+
+    const onDayVoteProgress = ({ submitted, total }: { submitted: number; total: number }) => {
+      setRoomState((prev) => prev ? { ...prev, dayVoteProgress: { submitted, total } } : prev);
+    };
+
     socket.on("connect", onConnect);
     socket.on("disconnect", onDisconnect);
     socket.on("room:state", onRoomState);
@@ -122,6 +134,9 @@ export function GameProvider({ children }: { children: React.ReactNode }) {
     socket.on("day:revote", onDayRevote);
     socket.on("game:paused", onGamePaused);
     socket.on("game:resumed", onGameResumed);
+    socket.on("night:progress", onNightProgress);
+    socket.on("night:mafia:votes", onNightMafiaVotes);
+    socket.on("day:vote:progress", onDayVoteProgress);
 
     if (socket.connected) {
       onConnect();
@@ -137,6 +152,9 @@ export function GameProvider({ children }: { children: React.ReactNode }) {
       socket.off("day:revote", onDayRevote);
       socket.off("game:paused", onGamePaused);
       socket.off("game:resumed", onGameResumed);
+      socket.off("night:progress", onNightProgress);
+      socket.off("night:mafia:votes", onNightMafiaVotes);
+      socket.off("day:vote:progress", onDayVoteProgress);
     };
   }, []);
 
