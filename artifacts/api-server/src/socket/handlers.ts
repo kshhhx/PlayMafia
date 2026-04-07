@@ -274,6 +274,44 @@ export function registerHandlers(io: Server, socket: Socket): void {
     }
   );
 
+  socket.on(CLIENT_EVENTS.LOBBY_LEAVE, (callback?: (res: unknown) => void) => {
+    try {
+      const sessionId = socket.data.sessionId as string;
+      if (!sessionId) {
+        if (callback) callback({ ok: false, error: "Not in a room" });
+        return;
+      }
+      const found = getPlayerBySession(sessionId);
+      if (!found) {
+        socket.data.sessionId = undefined;
+        socket.data.playerId = undefined;
+        socket.data.roomCode = undefined;
+        if (callback) callback({ ok: true });
+        return;
+      }
+      const { room, player } = found;
+      if (room.phase.type === "lobby") {
+        room.players.delete(player.id);
+        if (room.hostId === player.id && room.players.size > 0) {
+          room.hostId = Array.from(room.players.keys())[0];
+        }
+        broadcastRoomState(io, room);
+      } else {
+        player.isConnected = false;
+        player.socketId = undefined;
+      }
+      socket.leave(room.code);
+      socket.data.sessionId = undefined;
+      socket.data.playerId = undefined;
+      socket.data.roomCode = undefined;
+      logger.info({ code: room.code, name: player.name }, "Player left room");
+      if (callback) callback({ ok: true });
+    } catch (err) {
+      logger.error({ err }, "lobby:leave error");
+      if (callback) (callback as (r: unknown) => void)({ ok: false, error: "Failed to leave" });
+    }
+  });
+
   socket.on(CLIENT_EVENTS.GAME_START, (callback?: (res: unknown) => void) => {
     try {
       const sessionId = socket.data.sessionId as string;

@@ -227,6 +227,8 @@ export function GameProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const leaveRoom = useCallback(() => {
+    const socket = getSocket();
+    socket.emit("lobby:leave");
     sessionStorage.removeItem(SESSION_KEY);
     setSessionId(null);
     setPlayerId(null);
