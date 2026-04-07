@@ -1,22 +1,6 @@
 import { useGame } from "@/contexts/GameContext";
 import { HostControls } from "@/components/HostControls";
 
-const ROLE_LABELS: Record<string, string> = {
-  bystander: "Bystander",
-  detective: "Detective",
-  nurse: "Nurse",
-  thug: "Thug",
-  godfather: "Godfather",
-};
-
-const FACTION_BY_ROLE: Record<string, string> = {
-  bystander: "civilian",
-  detective: "civilian",
-  nurse: "civilian",
-  thug: "mafia",
-  godfather: "mafia",
-};
-
 export function EliminationPhase() {
   const { roomState, playerId } = useGame();
 
@@ -24,10 +8,6 @@ export function EliminationPhase() {
 
   const isHost = roomState.hostId === playerId;
   const event = roomState.eliminationEvent;
-
-  const isMafiaElim = event
-    ? FACTION_BY_ROLE[event.type === "night-kill" ? "thug" : "bystander"]
-    : null;
 
   return (
     <div className="min-h-screen bg-background flex flex-col items-center justify-center p-6 space-y-8">
