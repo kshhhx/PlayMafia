@@ -1,0 +1,749 @@
+import type { Server, Socket } from "socket.io";
+import { logger } from "../lib/logger.js";
+import {
+  getRoom,
+  setRoom,
+  getPlayerBySession,
+  registerSession,
+} from "../game/store.js";
+import {
+  getRoleSetup,
+  shuffleArray,
+  generateRoomCode,
+  generateSessionId,
+} from "../game/setup.js";
+import {
+  resolveNightActions,
+  buildNightActions,
+  buildDayVoteRound,
+  resolveDayVote,
+  checkWinCondition,
+  clearSilences,
+  getDetectiveResult,
+  getAlivePlayers,
+  getMafiaPlayers,
+} from "../game/engine.js";
+import { CLIENT_EVENTS, SERVER_EVENTS } from "../game/events.js";
+import { broadcastRoomState } from "./broadcast.js";
+import { buildRoleReveal, buildPlayerRoomState } from "./views.js";
+import type { Player, Room, RoleId } from "../game/types.js";
+import { getRole } from "../game/roles.js";
+
+function sendError(socket: Socket, message: string): void {
+  socket.emit(SERVER_EVENTS.ROOM_ERROR, { message });
+}
+
+export function registerHandlers(io: Server, socket: Socket): void {
+  socket.on(
+    CLIENT_EVENTS.LOBBY_CREATE,
+    (data: { playerName: string }, callback?: (res: unknown) => void) => {
+      try {
+        const name = (data?.playerName ?? "").trim().slice(0, 24);
+        if (!name) {
+          sendError(socket, "Player name required");
+          if (callback) callback({ ok: false, error: "Player name required" });
+          return;
+        }
+
+        let code: string;
+        let attempts = 0;
+        do {
+          code = generateRoomCode();
+          attempts++;
+        } while (getRoom(code) && attempts < 20);
+
+        const sessionId = generateSessionId();
+        const playerId = generateSessionId();
+
+        const player: Player = {
+          id: playerId,
+          name,
+          sessionId,
+          socketId: socket.id,
+          roleId: null,
+          isAlive: true,
+          isSilenced: false,
+          isConnected: true,
+          isHost: true,
+        };
+
+        const room: Room = {
+          code,
+          hostId: playerId,
+          players: new Map([[playerId, player]]),
+          phase: { type: "lobby" },
+          history: [],
+          paused: false,
+          pausedPhase: null,
+          createdAt: Date.now(),
+        };
+
+        setRoom(room);
+        registerSession(sessionId, code);
+
+        socket.join(code);
+        socket.data.sessionId = sessionId;
+        socket.data.playerId = playerId;
+        socket.data.roomCode = code;
+
+        logger.info({ code, name }, "Room created");
+
+        const state = buildPlayerRoomState(room, player);
+        if (callback) {
+          callback({ ok: true, sessionId, playerId, roomCode: code, state });
+        } else {
+          socket.emit(SERVER_EVENTS.ROOM_STATE, state);
+        }
+      } catch (err) {
+        logger.error({ err }, "lobby:create error");
+        sendError(socket, "Failed to create room");
+      }
+    }
+  );
+
+  socket.on(
+    CLIENT_EVENTS.LOBBY_JOIN,
+    (
+      data: { roomCode: string; playerName: string },
+      callback?: (res: unknown) => void
+    ) => {
+      try {
+        const code = (data?.roomCode ?? "").toUpperCase().trim();
+        const name = (data?.playerName ?? "").trim().slice(0, 24);
+
+        if (!code || !name) {
+          const msg = !code ? "Room code required" : "Player name required";
+          sendError(socket, msg);
+          if (callback) callback({ ok: false, error: msg });
+          return;
+        }
+
+        const room = getRoom(code);
+        if (!room) {
+          const msg = "Room not found";
+          sendError(socket, msg);
+          if (callback) callback({ ok: false, error: msg });
+          return;
+        }
+
+        if (room.phase.type !== "lobby") {
+          const msg = "Game already in progress";
+          sendError(socket, msg);
+          if (callback) callback({ ok: false, error: msg });
+          return;
+        }
+
+        if (room.players.size >= 12) {
+          const msg = "Room is full (max 12 players)";
+          sendError(socket, msg);
+          if (callback) callback({ ok: false, error: msg });
+          return;
+        }
+
+        const nameTaken = Array.from(room.players.values()).some(
+          (p) => p.name.toLowerCase() === name.toLowerCase()
+        );
+        if (nameTaken) {
+          const msg = "Name already taken in this room";
+          sendError(socket, msg);
+          if (callback) callback({ ok: false, error: msg });
+          return;
+        }
+
+        const sessionId = generateSessionId();
+        const playerId = generateSessionId();
+
+        const player: Player = {
+          id: playerId,
+          name,
+          sessionId,
+          socketId: socket.id,
+          roleId: null,
+          isAlive: true,
+          isSilenced: false,
+          isConnected: true,
+          isHost: false,
+        };
+
+        room.players.set(playerId, player);
+        registerSession(sessionId, code);
+
+        socket.join(code);
+        socket.data.sessionId = sessionId;
+        socket.data.playerId = playerId;
+        socket.data.roomCode = code;
+
+        logger.info({ code, name }, "Player joined");
+
+        broadcastRoomState(io, room);
+
+        const state = buildPlayerRoomState(room, player);
+        if (callback) {
+          callback({ ok: true, sessionId, playerId, roomCode: code, state });
+        }
+      } catch (err) {
+        logger.error({ err }, "lobby:join error");
+        sendError(socket, "Failed to join room");
+      }
+    }
+  );
+
+  socket.on(
+    CLIENT_EVENTS.LOBBY_REJOIN,
+    (data: { sessionId: string }, callback?: (res: unknown) => void) => {
+      try {
+        const sessionId = data?.sessionId;
+        if (!sessionId) {
+          sendError(socket, "Session ID required");
+          if (callback) callback({ ok: false, error: "Session ID required" });
+          return;
+        }
+
+        const found = getPlayerBySession(sessionId);
+        if (!found) {
+          sendError(socket, "Session not found");
+          if (callback) callback({ ok: false, error: "Session not found" });
+          return;
+        }
+
+        const { room, player } = found;
+
+        player.socketId = socket.id;
+        player.isConnected = true;
+
+        socket.join(room.code);
+        socket.data.sessionId = sessionId;
+        socket.data.playerId = player.id;
+        socket.data.roomCode = room.code;
+
+        logger.info({ code: room.code, name: player.name }, "Player rejoined");
+
+        const allAliveConnected = getAlivePlayers(room).every(
+          (p) => p.isConnected
+        );
+        if (room.paused && allAliveConnected) {
+          room.paused = false;
+          room.pausedPhase = null;
+          io.to(room.code).emit(SERVER_EVENTS.GAME_RESUMED, {
+            reason: `${player.name} reconnected`,
+          });
+        }
+
+        broadcastRoomState(io, room);
+
+        const state = buildPlayerRoomState(room, player);
+        if (callback) {
+          callback({
+            ok: true,
+            sessionId,
+            playerId: player.id,
+            roomCode: room.code,
+            state,
+          });
+        }
+      } catch (err) {
+        logger.error({ err }, "lobby:rejoin error");
+        sendError(socket, "Failed to rejoin");
+      }
+    }
+  );
+
+  socket.on(CLIENT_EVENTS.GAME_START, (callback?: (res: unknown) => void) => {
+    try {
+      const sessionId = socket.data.sessionId as string;
+      const found = getPlayerBySession(sessionId);
+      if (!found) {
+        sendError(socket, "Not in a room");
+        return;
+      }
+
+      const { room, player } = found;
+
+      if (player.id !== room.hostId) {
+        sendError(socket, "Only the host can start the game");
+        return;
+      }
+
+      if (room.phase.type !== "lobby") {
+        sendError(socket, "Game already started");
+        return;
+      }
+
+      const playerCount = room.players.size;
+      if (playerCount < 6 || playerCount > 12) {
+        const msg = `Need 6-12 players, currently have ${playerCount}`;
+        sendError(socket, msg);
+        if (callback) callback({ ok: false, error: msg });
+        return;
+      }
+
+      const setup = getRoleSetup(playerCount);
+      if (!setup) {
+        sendError(socket, "Invalid player count");
+        return;
+      }
+
+      const shuffledRoles = shuffleArray(setup);
+      const playerList = Array.from(room.players.values());
+
+      playerList.forEach((p, i) => {
+        p.roleId = shuffledRoles[i];
+        p.isAlive = true;
+        p.isSilenced = false;
+      });
+
+      room.phase = { type: "role-reveal" };
+
+      logger.info({ code: room.code, playerCount }, "Game started");
+
+      broadcastRoomState(io, room);
+
+      for (const p of room.players.values()) {
+        if (!p.socketId || !p.isConnected) continue;
+        const roleReveal = buildRoleReveal(room, p);
+        io.to(p.socketId).emit(SERVER_EVENTS.ROLE_REVEAL, roleReveal);
+      }
+
+      if (callback) callback({ ok: true });
+
+      setTimeout(() => {
+        const currentRoom = getRoom(room.code);
+        if (!currentRoom || currentRoom.phase.type !== "role-reveal") return;
+        if (currentRoom.paused) return;
+        startNightPhase(io, currentRoom, 1);
+      }, 8000);
+    } catch (err) {
+      logger.error({ err }, "game:start error");
+      sendError(socket, "Failed to start game");
+    }
+  });
+
+  socket.on(
+    CLIENT_EVENTS.NIGHT_ACTION,
+    (
+      data: {
+        suspicionVote?: string;
+        roleAction?: string;
+        mafiaKillVote?: string;
+      },
+      callback?: (res: unknown) => void
+    ) => {
+      try {
+        const sessionId = socket.data.sessionId as string;
+        const found = getPlayerBySession(sessionId);
+        if (!found) {
+          sendError(socket, "Not in a room");
+          return;
+        }
+
+        const { room, player } = found;
+
+        if (room.phase.type !== "night") {
+          sendError(socket, "Not night phase");
+          return;
+        }
+
+        if (!player.isAlive) {
+          sendError(socket, "You are not alive");
+          return;
+        }
+
+        const phase = room.phase;
+        const actions = phase.actions;
+        const role = player.roleId ? getRole(player.roleId) : null;
+
+        if (data.suspicionVote !== undefined) {
+          actions.suspicionVotes[player.id] = data.suspicionVote;
+        }
+
+        if (data.roleAction !== undefined && role?.hasNightAction) {
+          if (role.id === "detective") {
+            actions.detectiveTarget = data.roleAction;
+          } else if (role.id === "nurse") {
+            actions.nurseTarget = data.roleAction;
+          } else if (role.id === "godfather") {
+            actions.godfatherSilenceTarget = data.roleAction;
+          }
+        }
+
+        if (data.mafiaKillVote !== undefined && role?.hasMafiaKillVote) {
+          actions.mafiaKillVotes[player.id] = data.mafiaKillVote;
+
+          for (const mafiaPlayer of getMafiaPlayers(room)) {
+            if (!mafiaPlayer.socketId || !mafiaPlayer.isConnected) continue;
+            io.to(mafiaPlayer.socketId).emit(SERVER_EVENTS.NIGHT_MAFIA_VOTES, {
+              votes: { ...actions.mafiaKillVotes },
+            });
+          }
+        }
+
+        actions.submitted.add(player.id);
+
+        const alive = getAlivePlayers(room);
+        const submitted = actions.submitted.size;
+        const total = alive.length;
+
+        io.to(room.code).emit(SERVER_EVENTS.NIGHT_PROGRESS, {
+          submitted,
+          total,
+        });
+
+        if (callback) callback({ ok: true });
+
+        if (submitted >= total) {
+          resolveNight(io, room);
+        }
+      } catch (err) {
+        logger.error({ err }, "night:action error");
+        sendError(socket, "Failed to submit night action");
+      }
+    }
+  );
+
+  socket.on(
+    CLIENT_EVENTS.DAY_VOTE_START,
+    (callback?: (res: unknown) => void) => {
+      try {
+        const sessionId = socket.data.sessionId as string;
+        const found = getPlayerBySession(sessionId);
+        if (!found) {
+          sendError(socket, "Not in a room");
+          return;
+        }
+
+        const { room, player } = found;
+
+        if (player.id !== room.hostId) {
+          sendError(socket, "Only the host can start voting");
+          return;
+        }
+
+        if (room.phase.type !== "day") {
+          sendError(socket, "Not day phase");
+          return;
+        }
+
+        const round = room.phase.round;
+        const eligibleTargets = getAlivePlayers(room).map((p) => p.id);
+        const voteRound = buildDayVoteRound(room, 1, eligibleTargets);
+
+        room.phase = { type: "day-voting", round, voteRound };
+
+        logger.info({ code: room.code, round }, "Day voting started");
+
+        broadcastRoomState(io, room);
+        if (callback) callback({ ok: true });
+      } catch (err) {
+        logger.error({ err }, "day:vote:start error");
+        sendError(socket, "Failed to start voting");
+      }
+    }
+  );
+
+  socket.on(
+    CLIENT_EVENTS.DAY_VOTE,
+    (data: { vote: string }, callback?: (res: unknown) => void) => {
+      try {
+        const sessionId = socket.data.sessionId as string;
+        const found = getPlayerBySession(sessionId);
+        if (!found) {
+          sendError(socket, "Not in a room");
+          return;
+        }
+
+        const { room, player } = found;
+
+        if (room.phase.type !== "day-voting") {
+          sendError(socket, "Not in day voting phase");
+          return;
+        }
+
+        const voteRound = room.phase.voteRound;
+
+        if (!voteRound.eligibleVoters.includes(player.id)) {
+          sendError(socket, "You cannot vote (silenced or dead)");
+          return;
+        }
+
+        if (voteRound.submitted.has(player.id)) {
+          sendError(socket, "You already voted");
+          return;
+        }
+
+        if (
+          data.vote !== "abstain" &&
+          !voteRound.eligibleTargets.includes(data.vote)
+        ) {
+          sendError(socket, "Invalid vote target");
+          return;
+        }
+
+        voteRound.votes[player.id] = data.vote;
+        voteRound.submitted.add(player.id);
+
+        const submitted = voteRound.submitted.size;
+        const total = voteRound.eligibleVoters.length;
+
+        io.to(room.code).emit(SERVER_EVENTS.DAY_VOTE_PROGRESS, {
+          submitted,
+          total,
+        });
+
+        if (callback) callback({ ok: true });
+
+        if (submitted >= total) {
+          resolveDayVoteRound(io, room);
+        }
+      } catch (err) {
+        logger.error({ err }, "day:vote error");
+        sendError(socket, "Failed to submit vote");
+      }
+    }
+  );
+
+  socket.on(CLIENT_EVENTS.HOST_PAUSE, () => {
+    try {
+      const sessionId = socket.data.sessionId as string;
+      const found = getPlayerBySession(sessionId);
+      if (!found) return;
+
+      const { room, player } = found;
+      if (player.id !== room.hostId) return;
+      if (room.paused) return;
+
+      room.paused = true;
+      room.pausedPhase = room.phase;
+
+      io.to(room.code).emit(SERVER_EVENTS.GAME_PAUSED, {});
+      logger.info({ code: room.code }, "Game paused");
+    } catch (err) {
+      logger.error({ err }, "host:pause error");
+    }
+  });
+
+  socket.on(CLIENT_EVENTS.HOST_RESUME, () => {
+    try {
+      const sessionId = socket.data.sessionId as string;
+      const found = getPlayerBySession(sessionId);
+      if (!found) return;
+
+      const { room, player } = found;
+      if (player.id !== room.hostId) return;
+      if (!room.paused) return;
+
+      room.paused = false;
+      room.pausedPhase = null;
+
+      io.to(room.code).emit(SERVER_EVENTS.GAME_RESUMED, {});
+      broadcastRoomState(io, room);
+      logger.info({ code: room.code }, "Game resumed");
+    } catch (err) {
+      logger.error({ err }, "host:resume error");
+    }
+  });
+
+  socket.on(CLIENT_EVENTS.HOST_END, () => {
+    try {
+      const sessionId = socket.data.sessionId as string;
+      const found = getPlayerBySession(sessionId);
+      if (!found) return;
+
+      const { room, player } = found;
+      if (player.id !== room.hostId) return;
+
+      endGameAndReturnToLobby(io, room);
+      logger.info({ code: room.code }, "Host ended game");
+    } catch (err) {
+      logger.error({ err }, "host:end error");
+    }
+  });
+
+  socket.on("disconnect", () => {
+    try {
+      const sessionId = socket.data.sessionId as string;
+      if (!sessionId) return;
+
+      const found = getPlayerBySession(sessionId);
+      if (!found) return;
+
+      const { room, player } = found;
+      player.isConnected = false;
+      player.socketId = null;
+
+      logger.info(
+        { code: room.code, name: player.name },
+        "Player disconnected"
+      );
+
+      broadcastRoomState(io, room);
+
+      if (room.phase.type !== "lobby" && room.phase.type !== "end") {
+        const aliveDisconnected = getAlivePlayers(room).some(
+          (p) => !p.isConnected
+        );
+        if (aliveDisconnected && !room.paused) {
+          room.paused = true;
+          room.pausedPhase = room.phase;
+          io.to(room.code).emit(SERVER_EVENTS.GAME_PAUSED, {
+            reason: `${player.name} disconnected`,
+          });
+        }
+      }
+    } catch (err) {
+      logger.error({ err }, "disconnect error");
+    }
+  });
+}
+
+function startNightPhase(io: Server, room: Room, round: number): void {
+  clearSilences(room);
+  const actions = buildNightActions(round);
+  room.phase = { type: "night", round, actions };
+
+  logger.info({ code: room.code, round }, "Night phase started");
+
+  broadcastRoomState(io, room);
+  io.to(room.code).emit(SERVER_EVENTS.NIGHT_START, { round });
+}
+
+function resolveNight(io: Server, room: Room): void {
+  if (room.phase.type !== "night") return;
+
+  const { round, actions } = room.phase;
+
+  for (const p of room.players.values()) {
+    if (
+      p.roleId === "detective" &&
+      p.isAlive &&
+      actions.detectiveTarget &&
+      p.socketId &&
+      p.isConnected
+    ) {
+      const verdict = getDetectiveResult(room, actions.detectiveTarget);
+      const targetPlayer = room.players.get(actions.detectiveTarget);
+      io.to(p.socketId).emit("detective:result", {
+        targetId: actions.detectiveTarget,
+        targetName: targetPlayer?.name ?? "Unknown",
+        verdict,
+      });
+    }
+  }
+
+  const nightResult = resolveNightActions(room, actions);
+
+  room.history.push({
+    round,
+    nightResult,
+    dayVoteRounds: [],
+    dayElimination: null,
+  });
+
+  const winner = checkWinCondition(room);
+  if (winner) {
+    endGame(io, room, winner);
+    return;
+  }
+
+  room.phase = { type: "day", round, nightResult };
+
+  logger.info({ code: room.code, round }, "Day phase started");
+
+  broadcastRoomState(io, room);
+  io.to(room.code).emit(SERVER_EVENTS.DAY_START, { round, nightResult });
+}
+
+function resolveDayVoteRound(io: Server, room: Room): void {
+  if (room.phase.type !== "day-voting") return;
+
+  const { round, voteRound } = room.phase;
+  const resolution = resolveDayVote(room, voteRound);
+
+  if (resolution.result === "consensus") {
+    let eliminationEvent = null;
+
+    if (resolution.eliminated) {
+      const eliminatedPlayer = room.players.get(resolution.eliminated);
+      eliminationEvent = {
+        type: "day-vote" as const,
+        playerId: resolution.eliminated,
+        playerName: eliminatedPlayer?.name ?? "Unknown",
+        round,
+      };
+    }
+
+    const histEntry = room.history.find((h) => h.round === round);
+    if (histEntry) {
+      histEntry.dayElimination = eliminationEvent;
+      histEntry.dayVoteRounds.push(voteRound);
+    }
+
+    room.phase = { type: "elimination", round, event: eliminationEvent };
+
+    broadcastRoomState(io, room);
+    io.to(room.code).emit(SERVER_EVENTS.DAY_VOTE_RESULT, {
+      eliminated: eliminationEvent,
+      votes: voteRound.votes,
+    });
+
+    const winner = checkWinCondition(room);
+    if (winner) {
+      setTimeout(() => {
+        const currentRoom = getRoom(room.code);
+        if (currentRoom) endGame(io, currentRoom, winner);
+      }, 3000);
+      return;
+    }
+
+    setTimeout(() => {
+      const currentRoom = getRoom(room.code);
+      if (!currentRoom || currentRoom.paused) return;
+      startNightPhase(io, currentRoom, round + 1);
+    }, 5000);
+  } else {
+    const histEntry = room.history.find((h) => h.round === round);
+    if (histEntry) {
+      histEntry.dayVoteRounds.push(voteRound);
+    }
+
+    const nextRoundNumber = voteRound.roundNumber + 1;
+    const newVoteRound = buildDayVoteRound(room, nextRoundNumber, resolution.tied);
+
+    room.phase = { type: "day-voting", round, voteRound: newVoteRound };
+
+    broadcastRoomState(io, room);
+    io.to(room.code).emit(SERVER_EVENTS.DAY_REVOTE, {
+      roundNumber: nextRoundNumber,
+      label: newVoteRound.label,
+      tied: resolution.tied,
+    });
+  }
+}
+
+function endGame(io: Server, room: Room, winner: "civilian" | "mafia"): void {
+  const roles: Record<string, RoleId> = {};
+  for (const [id, player] of room.players.entries()) {
+    if (player.roleId) roles[id] = player.roleId;
+  }
+
+  room.phase = { type: "end", winner, roles };
+
+  logger.info({ code: room.code, winner }, "Game ended");
+
+  broadcastRoomState(io, room);
+  io.to(room.code).emit(SERVER_EVENTS.GAME_END, { winner, roles });
+}
+
+function endGameAndReturnToLobby(io: Server, room: Room): void {
+  for (const player of room.players.values()) {
+    player.roleId = null;
+    player.isAlive = true;
+    player.isSilenced = false;
+  }
+
+  room.phase = { type: "lobby" };
+  room.history = [];
+  room.paused = false;
+  room.pausedPhase = null;
+
+  broadcastRoomState(io, room);
+}

@@ -1,0 +1,32 @@
+export const CLIENT_EVENTS = {
+  LOBBY_CREATE: "lobby:create",
+  LOBBY_JOIN: "lobby:join",
+  LOBBY_REJOIN: "lobby:rejoin",
+  GAME_START: "game:start",
+  NIGHT_ACTION: "night:action",
+  MAFIA_KILL_VOTE: "mafia:kill:vote",
+  DAY_VOTE_START: "day:vote:start",
+  DAY_VOTE: "day:vote",
+  HOST_PAUSE: "host:pause",
+  HOST_RESUME: "host:resume",
+  HOST_END: "host:end",
+} as const;
+
+export const SERVER_EVENTS = {
+  ROOM_STATE: "room:state",
+  ROOM_ERROR: "room:error",
+  GAME_STARTED: "game:started",
+  ROLE_REVEAL: "role:reveal",
+  NIGHT_START: "night:start",
+  NIGHT_PROGRESS: "night:progress",
+  NIGHT_MAFIA_VOTES: "night:mafia:votes",
+  DAY_START: "day:start",
+  DAY_VOTE_OPENED: "day:vote:opened",
+  DAY_VOTE_PROGRESS: "day:vote:progress",
+  DAY_VOTE_RESULT: "day:vote:result",
+  DAY_REVOTE: "day:revote",
+  GAME_PAUSED: "game:paused",
+  GAME_RESUMED: "game:resumed",
+  GAME_END: "game:end",
+  PLAYER_LIST: "player:list",
+} as const;

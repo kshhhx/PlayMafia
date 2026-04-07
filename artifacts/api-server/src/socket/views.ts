@@ -1,0 +1,161 @@
+import type { Room, Player, RoleId } from "../game/types.js";
+import { getRole } from "../game/roles.js";
+import { getAlivePlayers, getAliveMafia } from "../game/engine.js";
+
+export interface PlayerView {
+  id: string;
+  name: string;
+  isAlive: boolean;
+  isSilenced: boolean;
+  isConnected: boolean;
+  isHost: boolean;
+}
+
+export interface RoleRevealInfo {
+  roleId: RoleId;
+  roleName: string;
+  roleDescription: string;
+  faction: string;
+  mafiaTeammates: Array<{ id: string; name: string }> | null;
+}
+
+export interface RoomPublicState {
+  code: string;
+  hostId: string;
+  phase: string;
+  round: number | null;
+  paused: boolean;
+  players: PlayerView[];
+  nightProgress?: { submitted: number; total: number };
+  dayVoteProgress?: { submitted: number; total: number };
+  suspicionBoard?: Array<{
+    playerId: string;
+    playerName: string;
+    count: number;
+  }>;
+  nightEliminated?: { playerName: string } | null;
+  nightSilenced?: { playerName: string } | null;
+  dayVoteLabel?: string;
+  dayVoteEligibleTargets?: string[];
+  dayVoteMyVote?: string | null;
+  dayVoteResults?: Record<string, number> | null;
+  mafiaKillVotes?: Record<string, string>;
+  winner?: string | null;
+  endRoles?: Record<string, RoleId>;
+}
+
+function getPlayerViews(room: Room): PlayerView[] {
+  return Array.from(room.players.values()).map((p) => ({
+    id: p.id,
+    name: p.name,
+    isAlive: p.isAlive,
+    isSilenced: p.isSilenced,
+    isConnected: p.isConnected,
+    isHost: p.id === room.hostId,
+  }));
+}
+
+function getPhaseString(room: Room): string {
+  return room.phase.type;
+}
+
+export function buildRoleReveal(
+  room: Room,
+  player: Player
+): RoleRevealInfo | null {
+  if (!player.roleId) return null;
+  const role = getRole(player.roleId);
+
+  let mafiaTeammates: Array<{ id: string; name: string }> | null = null;
+  if (role.faction === "mafia") {
+    mafiaTeammates = getAliveMafia(room)
+      .filter((p) => p.id !== player.id)
+      .map((p) => ({ id: p.id, name: p.name }));
+  }
+
+  return {
+    roleId: player.roleId,
+    roleName: role.displayName,
+    roleDescription: role.description,
+    faction: role.faction,
+    mafiaTeammates,
+  };
+}
+
+export function buildPlayerRoomState(
+  room: Room,
+  player: Player
+): RoomPublicState {
+  const base: RoomPublicState = {
+    code: room.code,
+    hostId: room.hostId,
+    phase: room.phase.type,
+    round: null,
+    paused: room.paused,
+    players: getPlayerViews(room),
+  };
+
+  const phase = room.phase;
+
+  if (phase.type === "night") {
+    base.round = phase.round;
+    const alive = getAlivePlayers(room);
+    const submitted = phase.actions.submitted.size;
+    const total = alive.length;
+    base.nightProgress = { submitted, total };
+
+    if (
+      player.roleId &&
+      getRole(player.roleId).faction === "mafia"
+    ) {
+      base.mafiaKillVotes = { ...phase.actions.mafiaKillVotes };
+    }
+  }
+
+  if (phase.type === "day") {
+    base.round = phase.round;
+    const nr = phase.nightResult;
+    base.suspicionBoard = nr.suspicionBoard;
+    base.nightEliminated = nr.eliminated
+      ? { playerName: nr.eliminated.playerName }
+      : null;
+    base.nightSilenced = nr.silenced
+      ? { playerName: nr.silenced.playerName }
+      : null;
+  }
+
+  if (phase.type === "day-voting") {
+    base.round = phase.voteRound.roundNumber;
+    const vr = phase.voteRound;
+    const submitted = vr.submitted.size;
+    const total = vr.eligibleVoters.length;
+    base.dayVoteProgress = { submitted, total };
+    base.dayVoteLabel = vr.label;
+    base.dayVoteEligibleTargets = vr.eligibleTargets;
+    base.dayVoteMyVote = vr.votes[player.id] ?? null;
+
+    if (
+      vr.submitted.size === vr.eligibleVoters.length ||
+      vr.result !== null
+    ) {
+      const counts: Record<string, number> = {};
+      for (const [, targetId] of Object.entries(vr.votes)) {
+        if (targetId !== "abstain") {
+          counts[targetId] = (counts[targetId] ?? 0) + 1;
+        }
+      }
+      base.dayVoteResults = counts;
+    }
+  }
+
+  if (phase.type === "elimination") {
+    base.round = phase.round;
+  }
+
+  if (phase.type === "end") {
+    base.winner = phase.winner;
+    base.endRoles = phase.roles;
+  }
+
+  return base;
+}
