@@ -294,6 +294,17 @@ export function registerHandlers(io: Server, socket: Socket): void {
         return;
       }
 
+      const disconnectedPlayers = Array.from(room.players.values()).filter(
+        (p) => !p.isConnected
+      );
+      if (disconnectedPlayers.length > 0) {
+        const names = disconnectedPlayers.map((p) => p.name).join(", ");
+        const msg = `Cannot start: ${names} ${disconnectedPlayers.length === 1 ? "is" : "are"} disconnected`;
+        sendError(socket, msg);
+        if (callback) callback({ ok: false, error: msg });
+        return;
+      }
+
       const playerCount = room.players.size;
       if (playerCount < 6 || playerCount > 12) {
         const msg = `Need 6-12 players, currently have ${playerCount}`;
@@ -661,6 +672,17 @@ export function registerHandlers(io: Server, socket: Socket): void {
       }
       if (!room.paused) {
         if (callback) callback({ ok: false, error: "Not paused" });
+        return;
+      }
+
+      const stillDisconnected = getAlivePlayers(room).filter(
+        (p) => !p.isConnected
+      );
+      if (stillDisconnected.length > 0) {
+        const names = stillDisconnected.map((p) => p.name).join(", ");
+        const msg = `Cannot resume: ${names} ${stillDisconnected.length === 1 ? "is" : "are"} still disconnected`;
+        sendError(socket, msg);
+        if (callback) callback({ ok: false, error: msg });
         return;
       }
 
