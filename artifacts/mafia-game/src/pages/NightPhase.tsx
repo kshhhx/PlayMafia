@@ -1,6 +1,9 @@
 import { useState, useEffect } from "react";
 import { useGame } from "@/contexts/GameContext";
 import { HostControls } from "@/components/HostControls";
+import { GameTabs } from "@/components/GameTabs";
+import { RoleCard } from "@/components/RoleCard";
+import { PlayerList } from "@/components/PlayerList";
 import type { PlayerView } from "@/types";
 
 export function NightPhase() {
@@ -22,7 +25,7 @@ export function NightPhase() {
 
   if (!myRole) {
     return (
-      <div className="min-h-screen phase-night flex flex-col items-center justify-center p-6">
+      <div className="min-h-screen game-phase flex flex-col items-center justify-center p-6">
         <div className="text-center space-y-3">
           <div className="night-pulse text-[hsl(240_30%_65%/0.7)] text-xs noir-type uppercase tracking-widest">
             Night Falls
@@ -77,195 +80,208 @@ export function NightPhase() {
         mafiaVotes={mafiaVotes}
         players={roomState.players}
         isHost={isHost}
+        playerId={playerId}
+        myRole={myRole}
       />
     );
   }
 
-  return (
-    <div className="min-h-screen phase-night flex flex-col p-4 pt-8 space-y-6">
-      <div className="max-w-md mx-auto w-full space-y-6">
-        {/* Header */}
-        <div className="text-center space-y-2">
-          <div className="night-pulse text-[hsl(240_30%_65%/0.7)] text-xs noir-type uppercase tracking-widest">
-            Night Falls
-          </div>
-          <h1 className="noir-headline text-3xl text-[hsl(240_30%_75%)]">
-            Round {roomState.round ?? 1}
-          </h1>
-          {submitted && (
-            <div className="inline-block px-3 py-1 bg-[hsl(43_74%_49%/0.1)] border border-[hsl(43_74%_49%/0.3)] text-sm gold-text">
-              Action submitted — awaiting others
-            </div>
-          )}
+  const header = (
+    <>
+      <div className="night-pulse text-[hsl(240_30%_65%/0.7)] text-xs noir-type uppercase tracking-widest">
+        Night Falls
+      </div>
+      <h1 className="noir-headline text-3xl text-[hsl(240_30%_75%)]">
+        Round {roomState.round ?? 1}
+      </h1>
+      {submitted && (
+        <div className="inline-block px-3 py-1 mt-1 bg-[hsl(43_74%_49%/0.1)] border border-[hsl(43_74%_49%/0.3)] text-sm gold-text">
+          Action submitted — awaiting others
         </div>
+      )}
+    </>
+  );
 
-        {/* Progress */}
-        {progress && (
-          <div className="space-y-1.5">
-            <div className="flex justify-between text-xs text-[hsl(35_15%_40%)] noir-type">
-              <span>Night Actions</span>
-              <span>{progress.submitted} / {progress.total}</span>
-            </div>
-            <div className="progress-track">
-              <div
-                className="progress-fill"
-                style={{ width: `${(progress.submitted / progress.total) * 100}%` }}
-              />
-            </div>
+  const announcementsContent = (
+    <div className="space-y-4">
+      {/* Progress */}
+      {progress && (
+        <div className="noir-card p-4 space-y-2">
+          <div className="noir-type text-xs text-[hsl(35_15%_45%)] uppercase tracking-widest">
+            Night Progress
           </div>
-        )}
-
-        {/* Role reminder */}
-        <div className="noir-card p-3 flex items-center gap-3">
-          <div className={`text-sm font-bold uppercase tracking-wide ${isMafia ? "blood-text" : "text-[hsl(200_50%_55%)]"}`}>
-            {myRole.roleName}
+          <div className="flex justify-between text-xs text-[hsl(35_15%_40%)] noir-type">
+            <span>Actions submitted</span>
+            <span>{progress.submitted} / {progress.total}</span>
           </div>
-          <div className="h-4 w-px bg-[hsl(35_25%_18%)]" />
-          <div className="text-[hsl(35_15%_50%)] text-sm flex-1">
-            {roleId === "bystander" && "Cast a suspicion vote below"}
-            {roleId === "detective" && "Investigate a player"}
-            {roleId === "nurse" && "Choose someone to protect"}
-            {roleId === "thug" && "Vote with your crew on a target"}
-            {roleId === "godfather" && "Lead your crew — and silence one"}
+          <div className="progress-track">
+            <div
+              className="progress-fill"
+              style={{ width: `${(progress.submitted / progress.total) * 100}%` }}
+            />
           </div>
         </div>
+      )}
 
-        {/* Detective past results */}
-        {roleId === "detective" && detectiveResults.length > 0 && (
-          <div className="noir-card p-3 space-y-2">
-            <div className="noir-type text-xs text-[hsl(200_50%_55%/0.7)] uppercase tracking-widest">
-              Your Investigation Files
-            </div>
-            <div className="space-y-1">
-              {detectiveResults.map((r, i) => (
-                <div key={i} className="flex items-center justify-between text-sm">
-                  <span className="text-[hsl(40_30%_70%)]">{r.targetName}</span>
-                  <span className={r.verdict === "mafia" ? "blood-text font-bold" : "text-[hsl(120_40%_50%)]"}>
-                    {r.verdict === "mafia" ? "MAFIA" : "Innocent"}
-                  </span>
-                </div>
-              ))}
-            </div>
+      {/* Mafia kill vote tally (for mafia players) */}
+      {isMafia && Object.keys(mafiaVotes).length > 0 && (
+        <div className="noir-card p-4 space-y-2">
+          <div className="noir-type text-xs text-[hsl(0_65%_50%/0.7)] uppercase tracking-widest">
+            Crew Kill Votes
           </div>
-        )}
+          {Object.entries(mafiaVotes).map(([voterId, targetId]) => {
+            const voter = roomState.players.find((p) => p.id === voterId);
+            const target = roomState.players.find((p) => p.id === targetId);
+            return (
+              <div key={voterId} className="flex items-center justify-between text-sm">
+                <span className="text-[hsl(35_15%_50%)]">{voter?.name ?? voterId}</span>
+                <span className="blood-text">{target?.name ?? (targetId === "abstain" ? "Abstain" : targetId)}</span>
+              </div>
+            );
+          })}
+        </div>
+      )}
 
-        {/* Suspicion vote — all roles */}
+      {/* Detective investigation history */}
+      {roleId === "detective" && detectiveResults.length > 0 && (
+        <div className="noir-card p-4 space-y-2">
+          <div className="noir-type text-xs text-[hsl(200_50%_55%/0.7)] uppercase tracking-widest">
+            Investigation Files
+          </div>
+          <div className="space-y-1">
+            {detectiveResults.map((r, i) => (
+              <div key={i} className="flex items-center justify-between text-sm">
+                <span className="text-[hsl(40_30%_70%)]">{r.targetName}</span>
+                <span className={r.verdict === "mafia" ? "blood-text font-bold" : "text-[hsl(120_40%_50%)]"}>
+                  {r.verdict === "mafia" ? "Mafia" : "Innocent"}
+                </span>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {/* Player list */}
+      <div className="noir-card p-4 space-y-2">
+        <div className="noir-type text-xs text-[hsl(35_15%_45%)] uppercase tracking-widest mb-1">
+          Players
+        </div>
+        <PlayerList players={roomState.players} playerId={playerId} />
+      </div>
+    </div>
+  );
+
+  const actionsContent = (
+    <div className="space-y-5">
+      {/* Suspicion vote */}
+      <VoteSection
+        title="Suspicion Vote"
+        subtitle="Social signal only — zero gameplay effect"
+        players={alivePlayers}
+        selected={suspicionVote}
+        onSelect={setSuspicionVote}
+        showAbstain
+        disabled={submitted}
+      />
+
+      {/* Detective: investigate */}
+      {roleId === "detective" && (
         <VoteSection
-          title="Suspicion Vote"
-          subtitle="Zero gameplay effect — a social signal for tomorrow's discussion"
+          title="Investigate"
+          subtitle="You will learn if this player is Mafia or not"
           players={alivePlayers}
-          selected={suspicionVote}
-          onSelect={setSuspicionVote}
+          selected={roleAction}
+          onSelect={setRoleAction}
+          disabled={submitted}
+        />
+      )}
+
+      {/* Nurse: protect */}
+      {roleId === "nurse" && (
+        <VoteSection
+          title="Protect"
+          subtitle="Shield this player from tonight's kill"
+          players={alivePlayers}
+          selected={roleAction}
+          onSelect={setRoleAction}
+          disabled={submitted}
+        />
+      )}
+
+      {/* Godfather: silence */}
+      {roleId === "godfather" && (
+        <VoteSection
+          title="Silence"
+          subtitle="Prevent this player from voting tomorrow"
+          players={alivePlayers}
+          selected={roleAction}
+          onSelect={setRoleAction}
           showAbstain
           disabled={submitted}
         />
+      )}
 
-        {/* Detective: investigate */}
-        {roleId === "detective" && (
-          <VoteSection
-            title="Investigate"
-            subtitle="You will learn if this player is Mafia or not"
-            players={alivePlayers}
-            selected={roleAction}
-            onSelect={setRoleAction}
-            disabled={submitted}
-          />
-        )}
-
-        {/* Nurse: protect */}
-        {roleId === "nurse" && (
-          <VoteSection
-            title="Protect"
-            subtitle="Shield this player from tonight's kill"
-            players={alivePlayers}
-            selected={roleAction}
-            onSelect={setRoleAction}
-            disabled={submitted}
-          />
-        )}
-
-        {/* Godfather: silence */}
-        {roleId === "godfather" && (
-          <VoteSection
-            title="Silence"
-            subtitle="Prevent this player from voting tomorrow"
-            players={alivePlayers}
-            selected={roleAction}
-            onSelect={setRoleAction}
-            showAbstain
-            disabled={submitted}
-          />
-        )}
-
-        {/* Mafia kill vote */}
-        {(roleId === "thug" || roleId === "godfather") && (
-          <div className="space-y-3">
-            <div className="space-y-1">
-              <div className="noir-type text-xs text-[hsl(0_65%_50%/0.7)] uppercase tracking-widest">
-                Kill Vote — Mafia
-              </div>
-              <p className="text-[hsl(35_15%_45%)] text-sm">
-                Coordinate with your crew. Majority rules.
-              </p>
+      {/* Mafia kill vote */}
+      {(roleId === "thug" || roleId === "godfather") && (
+        <div className="space-y-3">
+          <div className="space-y-0.5">
+            <div className="noir-type text-xs text-[hsl(0_65%_50%/0.7)] uppercase tracking-widest">
+              Kill Vote
             </div>
-
-            {/* Live crew votes */}
-            {Object.keys(mafiaVotes).length > 0 && (
-              <div className="noir-card p-3 space-y-1">
-                <div className="noir-type text-xs text-[hsl(0_65%_35%/0.6)] uppercase tracking-widest mb-2">
-                  Live crew votes
-                </div>
-                {Object.entries(mafiaVotes).map(([voterId, targetId]) => {
-                  const voter = roomState.players.find((p) => p.id === voterId);
-                  const target = roomState.players.find((p) => p.id === targetId);
-                  return (
-                    <div key={voterId} className="flex items-center justify-between text-sm">
-                      <span className="text-[hsl(35_15%_50%)]">{voter?.name ?? voterId}</span>
-                      <span className="blood-text">{target?.name ?? (targetId === "abstain" ? "Abstain" : targetId)}</span>
-                    </div>
-                  );
-                })}
-              </div>
-            )}
-
-            <div className="space-y-1.5">
-              {mafiaKillTargets.map((p) => (
-                <button
-                  key={p.id}
-                  className={`vote-btn ${mafiaKillVote === p.id ? "vote-selected" : ""}`}
-                  onClick={() => setMafiaKillVote(p.id)}
-                  disabled={submitted}
-                >
-                  {p.name}
-                </button>
-              ))}
+            <p className="text-[hsl(35_15%_45%)] text-sm">
+              Coordinate with your crew. Majority rules.
+            </p>
+          </div>
+          <div className="space-y-1.5">
+            {mafiaKillTargets.map((p) => (
               <button
-                className={`vote-btn ${mafiaKillVote === "abstain" ? "vote-selected" : ""}`}
-                onClick={() => setMafiaKillVote("abstain")}
+                key={p.id}
+                className={`vote-btn ${mafiaKillVote === p.id ? "vote-selected" : ""}`}
+                onClick={() => setMafiaKillVote(p.id)}
                 disabled={submitted}
               >
-                Abstain
+                {p.name}
               </button>
-            </div>
+            ))}
+            <button
+              className={`vote-btn ${mafiaKillVote === "abstain" ? "vote-selected" : ""}`}
+              onClick={() => setMafiaKillVote("abstain")}
+              disabled={submitted}
+            >
+              Abstain
+            </button>
           </div>
-        )}
+        </div>
+      )}
 
-        {/* Submit */}
-        {!submitted && (
-          <button
-            className="btn-gold w-full py-3 mt-2"
-            onClick={handleSubmit}
-          >
-            Submit Night Actions
-          </button>
-        )}
+      {!submitted && (
+        <button
+          className="btn-gold w-full py-3 mt-2"
+          onClick={handleSubmit}
+        >
+          Submit Night Actions
+        </button>
+      )}
 
-        {/* Host controls */}
-        {isHost && <HostControls phase="night" />}
-
-        <div className="h-8" />
-      </div>
+      {submitted && (
+        <p className="text-center text-[hsl(35_15%_45%)] text-sm">
+          Submitted — waiting for others to finish.
+        </p>
+      )}
     </div>
+  );
+
+  const identityContent = <RoleCard role={myRole} />;
+
+  return (
+    <GameTabs
+      defaultTab="actions"
+      header={header}
+      announcements={announcementsContent}
+      actions={actionsContent}
+      identity={identityContent}
+      hostControls={isHost ? <HostControls phase="night" /> : null}
+    />
   );
 }
 
@@ -304,9 +320,7 @@ function VoteSection({
           >
             <span className="flex items-center justify-between w-full">
               <span>{p.name}</span>
-              {selected === p.id && (
-                <span className="text-xs gold-text">Selected</span>
-              )}
+              {selected === p.id && <span className="text-xs gold-text">Selected</span>}
             </span>
           </button>
         ))}
@@ -331,6 +345,8 @@ function DeadPlayerNightView({
   mafiaVotes,
   players,
   isHost,
+  playerId,
+  myRole,
 }: {
   progress?: { submitted: number; total: number };
   round: number;
@@ -338,61 +354,89 @@ function DeadPlayerNightView({
   mafiaVotes: Record<string, string>;
   players: PlayerView[];
   isHost: boolean;
+  playerId: string | null;
+  myRole: import("@/types").RoleRevealInfo;
 }) {
-  return (
-    <div className="min-h-screen phase-night flex flex-col items-center justify-center p-6 space-y-8">
-      <div className="max-w-sm w-full text-center space-y-6">
-        <div className="space-y-2">
-          <div className="night-pulse text-[hsl(240_30%_65%/0.7)] text-xs noir-type uppercase tracking-widest">
-            Night Falls
+  const header = (
+    <>
+      <div className="night-pulse text-[hsl(240_30%_65%/0.7)] text-xs noir-type uppercase tracking-widest">
+        Night Falls
+      </div>
+      <h1 className="noir-headline text-3xl text-[hsl(240_30%_75%)]">
+        Round {round}
+      </h1>
+    </>
+  );
+
+  const announcementsContent = (
+    <div className="space-y-4">
+      <div className="noir-card p-4 text-center space-y-1">
+        <p className="text-[hsl(35_15%_45%)] text-sm italic">
+          You have been eliminated. Watch the night unfold.
+        </p>
+      </div>
+
+      {progress && (
+        <div className="noir-card p-4 space-y-2">
+          <div className="noir-type text-xs text-[hsl(35_15%_45%)] uppercase tracking-widest">
+            Night Progress
           </div>
-          <h1 className="noir-headline text-3xl text-[hsl(240_30%_75%)]">
-            Round {round}
-          </h1>
-          <p className="text-[hsl(35_15%_45%)] text-sm italic">
-            You have been eliminated. Watch the night unfold.
-          </p>
+          <div className="flex justify-between text-xs text-[hsl(35_15%_40%)] noir-type">
+            <span>Actions submitted</span>
+            <span>{progress.submitted} / {progress.total}</span>
+          </div>
+          <div className="progress-track">
+            <div
+              className="progress-fill"
+              style={{ width: `${(progress.submitted / progress.total) * 100}%` }}
+            />
+          </div>
         </div>
+      )}
 
-        {progress && (
-          <div className="space-y-1.5">
-            <div className="flex justify-between text-xs text-[hsl(35_15%_40%)] noir-type">
-              <span>Actions submitted</span>
-              <span>{progress.submitted} / {progress.total}</span>
-            </div>
-            <div className="progress-track">
-              <div
-                className="progress-fill"
-                style={{ width: `${(progress.submitted / progress.total) * 100}%` }}
-              />
-            </div>
+      {isMafia && Object.keys(mafiaVotes).length > 0 && (
+        <div className="noir-card p-4 space-y-2">
+          <div className="noir-type text-xs text-[hsl(0_65%_50%/0.7)] uppercase tracking-widest">
+            Crew Kill Votes
           </div>
-        )}
+          {Object.entries(mafiaVotes).map(([voterId, targetId]) => {
+            const voter = players.find((p) => p.id === voterId);
+            const target = players.find((p) => p.id === targetId);
+            return (
+              <div key={voterId} className="flex items-center justify-between text-sm">
+                <span className="text-[hsl(35_15%_50%)]">{voter?.name ?? voterId}</span>
+                <span className="blood-text">{target?.name ?? (targetId === "abstain" ? "Abstain" : targetId)}</span>
+              </div>
+            );
+          })}
+        </div>
+      )}
 
-        {isMafia && Object.keys(mafiaVotes).length > 0 && (
-          <div className="noir-card p-4 space-y-2 text-left">
-            <div className="noir-type text-xs text-[hsl(0_65%_35%/0.6)] uppercase tracking-widest mb-2">
-              Crew votes
-            </div>
-            {Object.entries(mafiaVotes).map(([voterId, targetId]) => {
-              const voter = players.find((p) => p.id === voterId);
-              const target = players.find((p) => p.id === targetId);
-              return (
-                <div key={voterId} className="flex items-center justify-between text-sm">
-                  <span className="text-[hsl(35_15%_50%)]">{voter?.name ?? voterId}</span>
-                  <span className="blood-text">{target?.name ?? (targetId === "abstain" ? "Abstain" : targetId)}</span>
-                </div>
-              );
-            })}
-          </div>
-        )}
-
-        {isHost && (
-          <div className="w-full text-left">
-            <HostControls phase="night" />
-          </div>
-        )}
+      <div className="noir-card p-4 space-y-2">
+        <div className="noir-type text-xs text-[hsl(35_15%_45%)] uppercase tracking-widest mb-1">
+          Players
+        </div>
+        <PlayerList players={players} playerId={playerId} showViewRole={false} />
       </div>
     </div>
+  );
+
+  const actionsContent = (
+    <div className="noir-card p-4 text-center">
+      <p className="text-[hsl(35_15%_45%)] text-sm italic">
+        You have been eliminated and may not take actions.
+      </p>
+    </div>
+  );
+
+  return (
+    <GameTabs
+      defaultTab="announcements"
+      header={header}
+      announcements={announcementsContent}
+      actions={actionsContent}
+      identity={<RoleCard role={myRole} />}
+      hostControls={isHost ? <HostControls phase="night" /> : null}
+    />
   );
 }

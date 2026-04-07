@@ -346,12 +346,47 @@
   text-shadow: 0 0 20px hsl(43 74% 49% / 0.4);
 }
 
-/* Night/day phase banners */
+/* Night/day phase banners — kept for RoleReveal */
 .phase-night {
   background: linear-gradient(135deg, hsl(240 30% 5%) 0%, hsl(20 18% 5%) 100%);
 }
 .phase-day {
   background: linear-gradient(135deg, hsl(35 20% 7%) 0%, hsl(20 18% 5%) 100%);
+}
+
+/* Uniform phase background — used by GameTabs (Night, Day, DayVoting) */
+.game-phase {
+  background: hsl(20 18% 5%);
+}
+
+/* Tab strip background */
+.game-tabs-strip {
+  background: hsl(20 18% 5%);
+  border-bottom: 1px solid hsl(35 25% 13%);
+  padding-bottom: 0;
+}
+
+/* Individual tab button */
+.game-tab {
+  flex: 1;
+  font-family: 'Special Elite', monospace;
+  font-size: 0.7rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: hsl(35 15% 40%);
+  padding: 0.6rem 0.25rem 0.55rem;
+  border: none;
+  border-bottom: 2px solid transparent;
+  background: transparent;
+  cursor: pointer;
+  transition: color 0.15s, border-color 0.15s;
+}
+.game-tab:hover {
+  color: hsl(40 30% 65%);
+}
+.game-tab-active {
+  color: hsl(43 74% 55%);
+  border-bottom-color: hsl(43 74% 49%);
 }
 
 /* Progress bar */
