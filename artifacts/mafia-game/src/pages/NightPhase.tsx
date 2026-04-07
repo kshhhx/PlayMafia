@@ -18,7 +18,20 @@ export function NightPhase() {
     setMafiaKillVote(null);
   }, [roomState?.round]);
 
-  if (!roomState || !myRole) return null;
+  if (!roomState) return null;
+
+  if (!myRole) {
+    return (
+      <div className="min-h-screen phase-night flex flex-col items-center justify-center p-6">
+        <div className="text-center space-y-3">
+          <div className="night-pulse text-[hsl(240_30%_65%/0.7)] text-xs noir-type uppercase tracking-widest">
+            Night Falls
+          </div>
+          <p className="text-[hsl(35_15%_45%)] text-sm">Reconnecting to your session...</p>
+        </div>
+      </div>
+    );
+  }
 
   const me = roomState.players.find((p) => p.id === playerId);
   const isAlive = me?.isAlive ?? false;

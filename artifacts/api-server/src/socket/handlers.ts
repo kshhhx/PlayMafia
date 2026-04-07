@@ -224,6 +224,13 @@ export function registerHandlers(io: Server, socket: Socket): void {
 
         logger.info({ code: room.code, name: player.name }, "Player rejoined");
 
+        if (player.roleId) {
+          const roleReveal = buildRoleReveal(room, player);
+          if (roleReveal) {
+            socket.emit(SERVER_EVENTS.ROLE_REVEAL, roleReveal);
+          }
+        }
+
         const allAliveConnected = getAlivePlayers(room).every(
           (p) => p.isConnected
         );
