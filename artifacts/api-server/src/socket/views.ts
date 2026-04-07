@@ -19,6 +19,13 @@ export interface RoleRevealInfo {
   mafiaTeammates: Array<{ id: string; name: string }> | null;
 }
 
+export interface EliminationEventView {
+  type: "night-kill" | "day-vote";
+  playerId: string;
+  playerName: string;
+  round: number;
+}
+
 export interface RoomPublicState {
   code: string;
   hostId: string;
@@ -40,6 +47,7 @@ export interface RoomPublicState {
   dayVoteMyVote?: string | null;
   dayVoteResults?: Record<string, number> | null;
   mafiaKillVotes?: Record<string, string>;
+  eliminationEvent?: EliminationEventView | null;
   winner?: string | null;
   endRoles?: Record<string, RoleId>;
 }
@@ -150,6 +158,7 @@ export function buildPlayerRoomState(
 
   if (phase.type === "elimination") {
     base.round = phase.round;
+    base.eliminationEvent = phase.event ?? null;
   }
 
   if (phase.type === "end") {

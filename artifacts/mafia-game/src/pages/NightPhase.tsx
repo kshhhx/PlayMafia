@@ -1,5 +1,6 @@
 import { useState, useEffect } from "react";
 import { useGame } from "@/contexts/GameContext";
+import { HostControls } from "@/components/HostControls";
 import type { PlayerView } from "@/types";
 
 export function NightPhase() {
@@ -52,6 +53,8 @@ export function NightPhase() {
     setSubmitted(true);
   }
 
+  const isHost = roomState.hostId === playerId;
+
   if (!isAlive) {
     return (
       <DeadPlayerNightView
@@ -60,6 +63,7 @@ export function NightPhase() {
         isMafia={isMafia}
         mafiaVotes={mafiaVotes}
         players={roomState.players}
+        isHost={isHost}
       />
     );
   }
@@ -243,6 +247,9 @@ export function NightPhase() {
           </button>
         )}
 
+        {/* Host controls */}
+        {isHost && <HostControls phase="night" />}
+
         <div className="h-8" />
       </div>
     </div>
@@ -310,12 +317,14 @@ function DeadPlayerNightView({
   isMafia,
   mafiaVotes,
   players,
+  isHost,
 }: {
   progress?: { submitted: number; total: number };
   round: number;
   isMafia: boolean;
   mafiaVotes: Record<string, string>;
   players: PlayerView[];
+  isHost: boolean;
 }) {
   return (
     <div className="min-h-screen phase-night flex flex-col items-center justify-center p-6 space-y-8">
@@ -362,6 +371,12 @@ function DeadPlayerNightView({
                 </div>
               );
             })}
+          </div>
+        )}
+
+        {isHost && (
+          <div className="w-full text-left">
+            <HostControls phase="night" />
           </div>
         )}
       </div>
