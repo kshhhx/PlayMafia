@@ -1,9 +1,20 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { useLocation } from "wouter";
+
+const KICKED_MESSAGE_KEY = "mafia_kicked_message";
 
 export function Home() {
   const [, navigate] = useLocation();
   const [showRules, setShowRules] = useState(false);
+  const [kickedMessage, setKickedMessage] = useState<string | null>(null);
+
+  useEffect(() => {
+    const msg = sessionStorage.getItem(KICKED_MESSAGE_KEY);
+    if (msg) {
+      sessionStorage.removeItem(KICKED_MESSAGE_KEY);
+      setKickedMessage(msg);
+    }
+  }, []);
 
   if (showRules) {
     return <HowToPlay onBack={() => setShowRules(false)} />;
@@ -20,6 +31,22 @@ export function Home() {
       </div>
 
       <div className="relative z-10 max-w-sm w-full text-center space-y-10">
+        {/* Kicked notification */}
+        {kickedMessage && (
+          <div
+            className="noir-card p-3 border border-[hsl(0_65%_35%/0.4)] text-center"
+            style={{ borderRadius: "2px" }}
+          >
+            <p className="text-[hsl(0_55%_65%)] text-sm font-serif italic">{kickedMessage}</p>
+            <button
+              className="text-xs text-[hsl(35_15%_45%)] mt-1 hover:text-[hsl(35_15%_65%)] transition-colors"
+              onClick={() => setKickedMessage(null)}
+            >
+              Dismiss
+            </button>
+          </div>
+        )}
+
         {/* Logo */}
         <div className="space-y-3">
           <div className="noir-type text-xs tracking-[0.4em] text-[hsl(43_74%_49%/0.5)] uppercase mb-4">

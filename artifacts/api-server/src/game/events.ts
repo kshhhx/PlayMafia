@@ -5,6 +5,7 @@ export const CLIENT_EVENTS = {
   LOBBY_REJOIN: "lobby:rejoin",
   LOBBY_LEAVE: "lobby:leave",
   LOBBY_RESTART: "lobby:restart",
+  LOBBY_KICK: "lobby:kick",
   GAME_START: "game:start",
   NIGHT_ACTION: "night:action",
   MAFIA_KILL_VOTE: "mafia:kill:vote",
@@ -32,4 +33,5 @@ export const SERVER_EVENTS = {
   GAME_RESUMED: "game:resumed",
   GAME_END: "game:end",
   PLAYER_LIST: "player:list",
+  PLAYER_KICKED: "player:kicked",
 } as const;

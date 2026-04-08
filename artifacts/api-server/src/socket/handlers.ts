@@ -463,6 +463,75 @@ export function registerHandlers(io: Server, socket: Socket): void {
     }
   });
 
+  socket.on(
+    CLIENT_EVENTS.LOBBY_KICK,
+    (data: { targetPlayerId: string }, callback?: (res: unknown) => void) => {
+      try {
+        const sessionId = socket.data.sessionId as string;
+        const found = getPlayerBySession(sessionId);
+        if (!found) {
+          const msg = "Not in a room";
+          sendError(socket, msg);
+          if (callback) callback({ ok: false, error: msg });
+          return;
+        }
+
+        const { room, player } = found;
+
+        if (player.id !== room.hostId) {
+          const msg = "Only the host can kick players";
+          sendError(socket, msg);
+          if (callback) callback({ ok: false, error: msg });
+          return;
+        }
+
+        if (room.phase.type !== "lobby") {
+          const msg = "Can only kick players in the lobby";
+          sendError(socket, msg);
+          if (callback) callback({ ok: false, error: msg });
+          return;
+        }
+
+        const targetId = data?.targetPlayerId;
+        const target = targetId ? room.players.get(targetId) : undefined;
+
+        if (!target) {
+          const msg = "Player not found";
+          sendError(socket, msg);
+          if (callback) callback({ ok: false, error: msg });
+          return;
+        }
+
+        if (target.id === room.hostId) {
+          const msg = "Cannot kick the host";
+          sendError(socket, msg);
+          if (callback) callback({ ok: false, error: msg });
+          return;
+        }
+
+        room.players.delete(targetId);
+
+        const targetSocket = io.sockets.sockets.get(target.socketId ?? "");
+        if (targetSocket) {
+          targetSocket.emit(SERVER_EVENTS.PLAYER_KICKED, {
+            message: "You were removed from the room by the host.",
+          });
+          targetSocket.leave(room.code);
+        }
+
+        logger.info({ code: room.code, targetName: target.name }, "Player kicked");
+
+        broadcastRoomState(io, room);
+
+        if (callback) callback({ ok: true });
+      } catch (err) {
+        logger.error({ err }, "lobby:kick error");
+        sendError(socket, "Failed to kick player");
+        if (callback) (callback as (r: unknown) => void)({ ok: false, error: "Failed to kick player" });
+      }
+    }
+  );
+
   socket.on(CLIENT_EVENTS.GAME_START, (callback?: (res: unknown) => void) => {
     try {
       const sessionId = socket.data.sessionId as string;

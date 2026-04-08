@@ -5,7 +5,7 @@ import { QrModal } from "@/components/QrModal";
 
 export function LobbyRoom() {
   const [, navigate] = useLocation();
-  const { roomState, playerId, startGame, leaveRoom, error, clearError, isSpectator } = useGame();
+  const { roomState, playerId, startGame, leaveRoom, kickPlayer, error, clearError, isSpectator } = useGame();
   const [copied, setCopied] = useState(false);
   const [showQr, setShowQr] = useState(false);
 
@@ -108,6 +108,16 @@ export function LobbyRoom() {
                     <span className="noir-type text-xs text-[hsl(43_74%_49%/0.7)] uppercase tracking-wide">
                       host
                     </span>
+                  )}
+                  {isHost && p.id !== playerId && !p.isHost && (
+                    <button
+                      onClick={() => kickPlayer(p.id)}
+                      className="text-[hsl(35_15%_40%)] hover:text-[hsl(0_55%_50%)] transition-colors leading-none"
+                      title="Remove player"
+                      aria-label={`Remove ${p.name}`}
+                    >
+                      ✕
+                    </button>
                   )}
                 </div>
               </div>

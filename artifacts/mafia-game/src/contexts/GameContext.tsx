@@ -6,6 +6,7 @@ import React, {
   useState,
   useCallback,
 } from "react";
+import { useLocation } from "wouter";
 import { getSocket } from "@/lib/socket";
 import {
   playNightStart,
@@ -21,6 +22,7 @@ import type {
 } from "@/types";
 
 const SESSION_KEY = "mafia_session_id";
+const KICKED_MESSAGE_KEY = "mafia_kicked_message";
 
 interface GameContextValue {
   connected: boolean;
@@ -51,11 +53,13 @@ interface GameContextValue {
   endGame: () => void;
   leaveRoom: () => void;
   restartGame: () => void;
+  kickPlayer: (targetPlayerId: string) => void;
 }
 
 const GameContext = createContext<GameContextValue | null>(null);
 
 export function GameProvider({ children }: { children: React.ReactNode }) {
+  const [, navigate] = useLocation();
   const [connected, setConnected] = useState(false);
   const [sessionId, setSessionId] = useState<string | null>(null);
   const [playerId, setPlayerId] = useState<string | null>(null);
@@ -178,6 +182,21 @@ export function GameProvider({ children }: { children: React.ReactNode }) {
       setRoomState((prev) => prev ? { ...prev, dayVoteProgress: { submitted, total } } : prev);
     };
 
+    const onPlayerKicked = ({ message }: { message: string }) => {
+      sessionStorage.removeItem(SESSION_KEY);
+      sessionStorage.setItem(KICKED_MESSAGE_KEY, message);
+      setSessionId(null);
+      setPlayerId(null);
+      setRoomCode(null);
+      setRoomState(null);
+      setMyRole(null);
+      setDetectiveResults([]);
+      setError(null);
+      setIsSpectator(false);
+      setSpectatorName(null);
+      navigate("/");
+    };
+
     socket.on("connect", onConnect);
     socket.on("disconnect", onDisconnect);
     socket.on("room:state", onRoomState);
@@ -190,6 +209,7 @@ export function GameProvider({ children }: { children: React.ReactNode }) {
     socket.on("night:progress", onNightProgress);
     socket.on("night:mafia:votes", onNightMafiaVotes);
     socket.on("day:vote:progress", onDayVoteProgress);
+    socket.on("player:kicked", onPlayerKicked);
 
     if (socket.connected) {
       onConnect();
@@ -208,8 +228,9 @@ export function GameProvider({ children }: { children: React.ReactNode }) {
       socket.off("night:progress", onNightProgress);
       socket.off("night:mafia:votes", onNightMafiaVotes);
       socket.off("day:vote:progress", onDayVoteProgress);
+      socket.off("player:kicked", onPlayerKicked);
     };
-  }, []);
+  }, [navigate]);
 
   const createRoom = useCallback((playerName: string): Promise<LobbyJoinResponse> => {
     return new Promise((resolve) => {
@@ -307,6 +328,10 @@ export function GameProvider({ children }: { children: React.ReactNode }) {
     setDetectiveResults([]);
   }, []);
 
+  const kickPlayer = useCallback((targetPlayerId: string) => {
+    getSocket().emit("lobby:kick", { targetPlayerId });
+  }, []);
+
   const leaveRoom = useCallback(() => {
     const socket = getSocket();
     socket.emit("lobby:leave");
@@ -351,6 +376,7 @@ export function GameProvider({ children }: { children: React.ReactNode }) {
         endGame,
         leaveRoom,
         restartGame,
+        kickPlayer,
       }}
     >
       {children}
