@@ -40,6 +40,7 @@ interface GameContextValue {
   resumeGame: () => void;
   endGame: () => void;
   leaveRoom: () => void;
+  restartGame: () => void;
 }
 
 const GameContext = createContext<GameContextValue | null>(null);
@@ -86,6 +87,10 @@ export function GameProvider({ children }: { children: React.ReactNode }) {
 
     const onRoomState = (state: RoomPublicState) => {
       setRoomState(state);
+      if (state.phase === "lobby") {
+        setMyRole(null);
+        setDetectiveResults([]);
+      }
     };
 
     const onRoleReveal = (info: RoleRevealInfo) => {
@@ -226,6 +231,12 @@ export function GameProvider({ children }: { children: React.ReactNode }) {
     getSocket().emit("host:end");
   }, []);
 
+  const restartGame = useCallback(() => {
+    getSocket().emit("lobby:restart");
+    setMyRole(null);
+    setDetectiveResults([]);
+  }, []);
+
   const leaveRoom = useCallback(() => {
     const socket = getSocket();
     socket.emit("lobby:leave");
@@ -264,6 +275,7 @@ export function GameProvider({ children }: { children: React.ReactNode }) {
         resumeGame,
         endGame,
         leaveRoom,
+        restartGame,
       }}
     >
       {children}

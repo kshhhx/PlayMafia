@@ -312,6 +312,57 @@ export function registerHandlers(io: Server, socket: Socket): void {
     }
   });
 
+  socket.on(CLIENT_EVENTS.LOBBY_RESTART, (callback?: (res: unknown) => void) => {
+    try {
+      const sessionId = socket.data.sessionId as string;
+      const found = getPlayerBySession(sessionId);
+      if (!found) {
+        const msg = "Not in a room";
+        sendError(socket, msg);
+        if (callback) callback({ ok: false, error: msg });
+        return;
+      }
+
+      const { room, player } = found;
+
+      if (player.id !== room.hostId) {
+        const msg = "Only the host can restart the game";
+        sendError(socket, msg);
+        if (callback) callback({ ok: false, error: msg });
+        return;
+      }
+
+      if (room.phase.type !== "end") {
+        const msg = "Can only restart from end phase";
+        sendError(socket, msg);
+        if (callback) callback({ ok: false, error: msg });
+        return;
+      }
+
+      for (const p of room.players.values()) {
+        p.roleId = null;
+        p.isAlive = true;
+        p.isSilenced = false;
+      }
+
+      room.phase = { type: "lobby" };
+      room.history = [];
+      room.paused = false;
+      room.pausedPhase = null;
+      room.pendingTransition = null;
+
+      logger.info({ code: room.code }, "Room restarted for rematch");
+
+      broadcastRoomState(io, room);
+
+      if (callback) callback({ ok: true });
+    } catch (err) {
+      logger.error({ err }, "lobby:restart error");
+      sendError(socket, "Failed to restart game");
+      if (callback) (callback as (r: unknown) => void)({ ok: false, error: "Failed to restart game" });
+    }
+  });
+
   socket.on(CLIENT_EVENTS.GAME_START, (callback?: (res: unknown) => void) => {
     try {
       const sessionId = socket.data.sessionId as string;

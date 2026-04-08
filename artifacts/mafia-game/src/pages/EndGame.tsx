@@ -1,5 +1,4 @@
 import { useGame } from "@/contexts/GameContext";
-import { useLocation } from "wouter";
 import type { RoleId, ChronicleEntry } from "@/types";
 
 const ROLE_LABELS: Record<RoleId, string> = {
@@ -19,14 +18,14 @@ const ROLE_FACTION: Record<RoleId, "civilian" | "mafia"> = {
 };
 
 export function EndGame() {
-  const { roomState, playerId, leaveRoom } = useGame();
-  const [, navigate] = useLocation();
+  const { roomState, playerId, leaveRoom, restartGame } = useGame();
 
   if (!roomState) return null;
 
   const winner = roomState.winner;
   const endRoles = roomState.endRoles ?? {};
   const isMafiaWin = winner === "mafia";
+  const isHost = roomState.hostId === playerId;
 
   const winnerColor = isMafiaWin ? "hsl(0 65% 50%)" : "hsl(200 50% 55%)";
   const winnerLabel = isMafiaWin ? "Mafia Wins" : "Civilians Win";
@@ -35,8 +34,11 @@ export function EndGame() {
     : "Justice prevails — the streets are safe again.";
 
   function handlePlayAgain() {
+    restartGame();
+  }
+
+  function handleLeave() {
     leaveRoom();
-    navigate("/");
   }
 
   const playerResults = Object.entries(endRoles).map(([pid, role]) => {
@@ -218,9 +220,23 @@ export function EndGame() {
 
         {/* Actions */}
         <div className="space-y-3">
-          <button className="btn-gold w-full py-3" onClick={handlePlayAgain}>
-            Play Again
-          </button>
+          {isHost ? (
+            <button className="btn-gold w-full py-3" onClick={handlePlayAgain}>
+              Play Again
+            </button>
+          ) : (
+            <>
+              <p className="text-[hsl(35_15%_45%)] text-sm italic">
+                Waiting for the host to start a new round...
+              </p>
+              <button
+                className="w-full py-3 rounded-sm border border-[hsl(35_15%_25%)] text-[hsl(35_15%_55%)] noir-type text-xs uppercase tracking-widest hover:border-[hsl(35_15%_40%)] hover:text-[hsl(35_15%_70%)] transition-colors"
+                onClick={handleLeave}
+              >
+                Leave Game
+              </button>
+            </>
+          )}
         </div>
       </div>
     </div>

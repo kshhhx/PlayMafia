@@ -3,6 +3,7 @@ export const CLIENT_EVENTS = {
   LOBBY_JOIN: "lobby:join",
   LOBBY_REJOIN: "lobby:rejoin",
   LOBBY_LEAVE: "lobby:leave",
+  LOBBY_RESTART: "lobby:restart",
   GAME_START: "game:start",
   NIGHT_ACTION: "night:action",
   MAFIA_KILL_VOTE: "mafia:kill:vote",
