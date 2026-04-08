@@ -1,10 +1,13 @@
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { useLocation } from "wouter";
 import { useGame } from "@/contexts/GameContext";
+import { QrModal } from "@/components/QrModal";
 
 export function LobbyRoom() {
   const [, navigate] = useLocation();
   const { roomState, playerId, startGame, leaveRoom, error, clearError, isSpectator } = useGame();
+  const [copied, setCopied] = useState(false);
+  const [showQr, setShowQr] = useState(false);
 
   useEffect(() => {
     if (!roomState) {
@@ -18,6 +21,15 @@ export function LobbyRoom() {
   const playerCount = roomState.players.length;
   const canStart = playerCount >= 6 && playerCount <= 12;
   const spectators = roomState.spectators ?? [];
+
+  const joinUrl = `${window.location.origin}${import.meta.env.BASE_URL}join?code=${roomState.code}`.replace(/\/\//g, "/").replace(":/", "://");
+
+  function handleCopy() {
+    navigator.clipboard.writeText(roomState!.code).then(() => {
+      setCopied(true);
+      setTimeout(() => setCopied(false), 2000);
+    });
+  }
 
   function handleLeave() {
     leaveRoom();
@@ -33,14 +45,29 @@ export function LobbyRoom() {
             Waiting Room
           </div>
           <h1 className="noir-headline text-2xl gold-text">The Parlour</h1>
-          <div className="space-y-1">
+          <div className="space-y-2">
             <div className="noir-type text-xs text-[hsl(35_15%_45%)] uppercase tracking-widest">
               Room Code
             </div>
             <div className="room-code">{roomState.code}</div>
-            <p className="text-[hsl(35_15%_40%)] text-xs mt-1">
+            <p className="text-[hsl(35_15%_40%)] text-xs">
               Share this code with your players
             </p>
+            {/* Copy + QR buttons */}
+            <div className="flex gap-2 justify-center mt-1">
+              <button
+                className="btn-gold px-4 py-1.5 text-sm"
+                onClick={handleCopy}
+              >
+                {copied ? "Copied!" : "Copy Code"}
+              </button>
+              <button
+                className="btn-ghost px-4 py-1.5 text-sm"
+                onClick={() => setShowQr(true)}
+              >
+                Show QR
+              </button>
+            </div>
           </div>
         </div>
 
@@ -159,6 +186,15 @@ export function LobbyRoom() {
           Leave Room
         </button>
       </div>
+
+      {/* QR Modal */}
+      {showQr && (
+        <QrModal
+          code={roomState.code}
+          url={joinUrl}
+          onClose={() => setShowQr(false)}
+        />
+      )}
     </div>
   );
 }

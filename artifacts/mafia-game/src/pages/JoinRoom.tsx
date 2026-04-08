@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useLocation } from "wouter";
 import { useGame } from "@/contexts/GameContext";
 
@@ -9,6 +9,19 @@ export function JoinRoom() {
   const [name, setName] = useState("");
   const [loading, setLoading] = useState(false);
   const [localError, setLocalError] = useState("");
+  const nameRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const codeParam = params.get("code");
+    if (codeParam) {
+      const normalized = codeParam.toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 6);
+      setCode(normalized);
+      if (normalized.length === 6) {
+        setTimeout(() => nameRef.current?.focus(), 100);
+      }
+    }
+  }, []);
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -71,7 +84,7 @@ export function JoinRoom() {
               value={code}
               onChange={(e) => setCode(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 6))}
               maxLength={6}
-              autoFocus
+              autoFocus={!code}
               disabled={loading || !connected}
             />
           </div>
@@ -81,6 +94,7 @@ export function JoinRoom() {
               Your Name
             </label>
             <input
+              ref={nameRef}
               className="noir-input"
               type="text"
               placeholder="e.g. Lucky"
