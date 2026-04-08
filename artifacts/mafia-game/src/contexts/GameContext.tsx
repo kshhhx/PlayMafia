@@ -32,9 +32,12 @@ interface GameContextValue {
   detectiveResults: DetectiveResult[];
   error: string | null;
   revoteNotice: string | null;
+  isSpectator: boolean;
+  spectatorName: string | null;
   clearError: () => void;
   createRoom: (playerName: string) => Promise<LobbyJoinResponse>;
   joinRoom: (roomCode: string, playerName: string) => Promise<LobbyJoinResponse>;
+  spectateRoom: (roomCode: string, spectatorName: string) => Promise<LobbyJoinResponse>;
   startGame: () => void;
   submitNightAction: (payload: {
     suspicionVote?: string;
@@ -62,6 +65,8 @@ export function GameProvider({ children }: { children: React.ReactNode }) {
   const [detectiveResults, setDetectiveResults] = useState<DetectiveResult[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [revoteNotice, setRevoteNotice] = useState<string | null>(null);
+  const [isSpectator, setIsSpectator] = useState(false);
+  const [spectatorName, setSpectatorName] = useState<string | null>(null);
 
   const prevPhaseRef = useRef<string | null>(null);
   const isRejoinRef = useRef(false);
@@ -233,6 +238,28 @@ export function GameProvider({ children }: { children: React.ReactNode }) {
           setSessionId(res.sessionId);
           setPlayerId(res.playerId);
           setRoomCode(res.roomCode);
+          setIsSpectator(false);
+          setSpectatorName(null);
+          if (res.state) setRoomState(res.state);
+        } else if (res.error) {
+          setError(res.error);
+        }
+        resolve(res);
+      });
+    });
+  }, []);
+
+  const spectateRoom = useCallback((code: string, name: string): Promise<LobbyJoinResponse> => {
+    return new Promise((resolve) => {
+      const socket = getSocket();
+      socket.emit("lobby:spectate", { roomCode: code, spectatorName: name }, (res: LobbyJoinResponse) => {
+        if (res.ok && res.sessionId && res.roomCode) {
+          sessionStorage.setItem(SESSION_KEY, res.sessionId);
+          setSessionId(res.sessionId);
+          setPlayerId(null);
+          setRoomCode(res.roomCode);
+          setIsSpectator(true);
+          setSpectatorName(name);
           if (res.state) setRoomState(res.state);
         } else if (res.error) {
           setError(res.error);
@@ -291,6 +318,8 @@ export function GameProvider({ children }: { children: React.ReactNode }) {
     setMyRole(null);
     setDetectiveResults([]);
     setError(null);
+    setIsSpectator(false);
+    setSpectatorName(null);
   }, []);
 
   const clearError = useCallback(() => setError(null), []);
@@ -307,9 +336,12 @@ export function GameProvider({ children }: { children: React.ReactNode }) {
         detectiveResults,
         error,
         revoteNotice,
+        isSpectator,
+        spectatorName,
         clearError,
         createRoom,
         joinRoom,
+        spectateRoom,
         startGame,
         submitNightAction,
         startDayVote,

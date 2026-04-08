@@ -1,4 +1,4 @@
-import type { Room, Player, RoleId } from "../game/types.js";
+import type { Room, Player, RoleId, Spectator } from "../game/types.js";
 import { getRole } from "../game/roles.js";
 import { getAlivePlayers, getAliveMafia } from "../game/engine.js";
 
@@ -9,6 +9,11 @@ export interface PlayerView {
   isSilenced: boolean;
   isConnected: boolean;
   isHost: boolean;
+}
+
+export interface SpectatorView {
+  id: string;
+  name: string;
 }
 
 export interface RoleRevealInfo {
@@ -40,6 +45,7 @@ export interface RoomPublicState {
   round: number | null;
   paused: boolean;
   players: PlayerView[];
+  spectators: SpectatorView[];
   nightProgress?: { submitted: number; total: number };
   dayVoteProgress?: { submitted: number; total: number };
   suspicionBoard?: Array<{
@@ -68,6 +74,13 @@ function getPlayerViews(room: Room): PlayerView[] {
     isSilenced: p.isSilenced,
     isConnected: p.isConnected,
     isHost: p.id === room.hostId,
+  }));
+}
+
+function getSpectatorViews(room: Room): SpectatorView[] {
+  return Array.from(room.spectators.values()).map((s) => ({
+    id: s.id,
+    name: s.name,
   }));
 }
 
@@ -109,6 +122,7 @@ export function buildPlayerRoomState(
     round: null,
     paused: room.paused,
     players: getPlayerViews(room),
+    spectators: getSpectatorViews(room),
   };
 
   const phase = room.phase;
@@ -178,6 +192,61 @@ export function buildPlayerRoomState(
       nightSilence: gr.nightResult?.silenced?.playerName ?? null,
       dayElimination: gr.dayElimination?.playerName ?? null,
     }));
+  }
+
+  return base;
+}
+
+export function buildSpectatorRoomState(room: Room): RoomPublicState {
+  const base: RoomPublicState = {
+    code: room.code,
+    hostId: room.hostId,
+    phase: room.phase.type,
+    round: null,
+    paused: room.paused,
+    players: getPlayerViews(room),
+    spectators: getSpectatorViews(room),
+  };
+
+  const phase = room.phase;
+
+  if (phase.type === "night") {
+    base.round = phase.round;
+    const alive = getAlivePlayers(room);
+    const submitted = phase.actions.submitted.size;
+    const total = alive.length;
+    base.nightProgress = { submitted, total };
+  }
+
+  if (phase.type === "day") {
+    base.round = phase.round;
+    const nr = phase.nightResult;
+    base.suspicionBoard = nr.suspicionBoard;
+    base.nightEliminated = nr.eliminated
+      ? { playerName: nr.eliminated.playerName }
+      : null;
+    base.nightSilenced = nr.silenced
+      ? { playerName: nr.silenced.playerName }
+      : null;
+  }
+
+  if (phase.type === "day-voting") {
+    base.round = phase.voteRound.roundNumber;
+    const vr = phase.voteRound;
+    const submitted = vr.submitted.size;
+    const total = vr.eligibleVoters.length;
+    base.dayVoteProgress = { submitted, total };
+    base.dayVoteLabel = vr.label;
+  }
+
+  if (phase.type === "elimination") {
+    base.round = phase.round;
+    base.eliminationEvent = phase.event ?? null;
+  }
+
+  if (phase.type === "end") {
+    base.winner = phase.winner;
+    base.endRoles = phase.roles;
   }
 
   return base;

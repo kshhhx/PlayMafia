@@ -1,6 +1,6 @@
 import type { Server } from "socket.io";
 import type { Room } from "../game/types.js";
-import { buildPlayerRoomState } from "./views.js";
+import { buildPlayerRoomState, buildSpectatorRoomState } from "./views.js";
 import { SERVER_EVENTS } from "../game/events.js";
 
 export function broadcastRoomState(io: Server, room: Room): void {
@@ -8,6 +8,11 @@ export function broadcastRoomState(io: Server, room: Room): void {
     if (!player.socketId || !player.isConnected) continue;
     const state = buildPlayerRoomState(room, player);
     io.to(player.socketId).emit(SERVER_EVENTS.ROOM_STATE, state);
+  }
+  const spectatorState = buildSpectatorRoomState(room);
+  for (const spectator of room.spectators.values()) {
+    if (!spectator.socketId || !spectator.isConnected) continue;
+    io.to(spectator.socketId).emit(SERVER_EVENTS.ROOM_STATE, spectatorState);
   }
 }
 

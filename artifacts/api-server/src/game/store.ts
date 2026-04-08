@@ -1,4 +1,4 @@
-import type { Room, Player } from "./types.js";
+import type { Room, Player, Spectator } from "./types.js";
 
 const rooms = new Map<string, Room>();
 const sessionToRoom = new Map<string, string>();
@@ -43,6 +43,19 @@ export function getPlayerBySession(
   for (const player of room.players.values()) {
     if (player.sessionId === sessionId) {
       return { room, player };
+    }
+  }
+  return undefined;
+}
+
+export function getSpectatorBySession(
+  sessionId: string
+): { room: Room; spectator: Spectator } | undefined {
+  const room = getRoomBySession(sessionId);
+  if (!room) return undefined;
+  for (const spectator of room.spectators.values()) {
+    if (spectator.sessionId === sessionId) {
+      return { room, spectator };
     }
   }
   return undefined;

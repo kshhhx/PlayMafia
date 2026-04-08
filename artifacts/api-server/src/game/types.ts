@@ -84,10 +84,19 @@ export type PendingTransition =
   | { type: "to-night"; round: number }
   | { type: "to-end"; winner: Faction };
 
+export interface Spectator {
+  id: string;
+  name: string;
+  sessionId: string;
+  socketId: string | null;
+  isConnected: boolean;
+}
+
 export interface Room {
   code: string;
   hostId: string;
   players: Map<string, Player>;
+  spectators: Map<string, Spectator>;
   phase: GamePhase;
   history: GameRound[];
   paused: boolean;

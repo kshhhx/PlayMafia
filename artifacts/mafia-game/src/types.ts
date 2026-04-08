@@ -11,6 +11,11 @@ export interface PlayerView {
   isHost: boolean;
 }
 
+export interface SpectatorView {
+  id: string;
+  name: string;
+}
+
 export interface SuspicionEntry {
   playerId: string;
   playerName: string;
@@ -46,6 +51,7 @@ export interface RoomPublicState {
   round: number | null;
   paused: boolean;
   players: PlayerView[];
+  spectators: SpectatorView[];
 
   nightProgress?: { submitted: number; total: number };
   mafiaKillVotes?: Record<string, string>;
@@ -86,6 +92,8 @@ export interface LobbyJoinResponse {
   error?: string;
   sessionId?: string;
   playerId?: string;
+  spectatorId?: string;
   roomCode?: string;
   state?: RoomPublicState;
+  isSpectator?: boolean;
 }

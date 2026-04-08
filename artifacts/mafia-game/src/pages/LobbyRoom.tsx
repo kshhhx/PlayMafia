@@ -4,7 +4,7 @@ import { useGame } from "@/contexts/GameContext";
 
 export function LobbyRoom() {
   const [, navigate] = useLocation();
-  const { roomState, playerId, startGame, leaveRoom, error, clearError } = useGame();
+  const { roomState, playerId, startGame, leaveRoom, error, clearError, isSpectator } = useGame();
 
   useEffect(() => {
     if (!roomState) {
@@ -17,6 +17,7 @@ export function LobbyRoom() {
   const isHost = roomState.hostId === playerId;
   const playerCount = roomState.players.length;
   const canStart = playerCount >= 6 && playerCount <= 12;
+  const spectators = roomState.spectators ?? [];
 
   function handleLeave() {
     leaveRoom();
@@ -86,12 +87,43 @@ export function LobbyRoom() {
             ))}
           </div>
 
-          {playerCount < 6 && (
+          {playerCount < 6 && !isSpectator && (
             <p className="text-[hsl(35_15%_45%)] text-sm text-center">
               Need at least 6 players to begin. ({6 - playerCount} more)
             </p>
           )}
         </div>
+
+        {/* Spectator list */}
+        {spectators.length > 0 && (
+          <div className="noir-card p-4 space-y-3">
+            <div className="flex items-center justify-between">
+              <span className="noir-type text-xs tracking-widest text-[hsl(35_15%_45%)] uppercase">
+                Watching
+              </span>
+              <span className="noir-type text-xs text-[hsl(43_74%_49%/0.7)]">
+                {spectators.length}
+              </span>
+            </div>
+            <div className="space-y-1.5">
+              {spectators.map((s) => (
+                <div
+                  key={s.id}
+                  className="flex items-center gap-2 py-1.5 px-2 rounded-sm"
+                  style={{ background: "hsl(20 18% 10%)" }}
+                >
+                  <div
+                    className="w-1.5 h-1.5 rounded-full"
+                    style={{ background: "hsl(220 40% 50%)" }}
+                  />
+                  <span className="text-sm text-[hsl(220_40%_72%)] italic">
+                    {s.name}
+                  </span>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
 
         {/* Error */}
         {error && (

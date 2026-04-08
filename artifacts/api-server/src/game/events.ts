@@ -1,6 +1,7 @@
 export const CLIENT_EVENTS = {
   LOBBY_CREATE: "lobby:create",
   LOBBY_JOIN: "lobby:join",
+  LOBBY_SPECTATE: "lobby:spectate",
   LOBBY_REJOIN: "lobby:rejoin",
   LOBBY_LEAVE: "lobby:leave",
   LOBBY_RESTART: "lobby:restart",

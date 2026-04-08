@@ -4,6 +4,7 @@ import {
   getRoom,
   setRoom,
   getPlayerBySession,
+  getSpectatorBySession,
   registerSession,
 } from "../game/store.js";
 import {
@@ -25,8 +26,8 @@ import {
 } from "../game/engine.js";
 import { CLIENT_EVENTS, SERVER_EVENTS } from "../game/events.js";
 import { broadcastRoomState } from "./broadcast.js";
-import { buildRoleReveal, buildPlayerRoomState } from "./views.js";
-import type { Player, Room, RoleId } from "../game/types.js";
+import { buildRoleReveal, buildPlayerRoomState, buildSpectatorRoomState } from "./views.js";
+import type { Player, Room, RoleId, Spectator } from "../game/types.js";
 import { getRole } from "../game/roles.js";
 
 function sendError(socket: Socket, message: string): void {
@@ -72,6 +73,7 @@ export function registerHandlers(io: Server, socket: Socket): void {
           code,
           hostId: playerId,
           players: new Map([[playerId, player]]),
+          spectators: new Map(),
           phase: { type: "lobby" },
           history: [],
           paused: false,
@@ -193,6 +195,80 @@ export function registerHandlers(io: Server, socket: Socket): void {
   );
 
   socket.on(
+    CLIENT_EVENTS.LOBBY_SPECTATE,
+    (
+      data: { roomCode: string; spectatorName: string },
+      callback?: (res: unknown) => void
+    ) => {
+      try {
+        const code = (data?.roomCode ?? "").toUpperCase().trim();
+        const name = (data?.spectatorName ?? "").trim().slice(0, 24);
+
+        if (!code || !name) {
+          const msg = !code ? "Room code required" : "Name required";
+          sendError(socket, msg);
+          if (callback) callback({ ok: false, error: msg });
+          return;
+        }
+
+        const room = getRoom(code);
+        if (!room) {
+          const msg = "Room not found";
+          sendError(socket, msg);
+          if (callback) callback({ ok: false, error: msg });
+          return;
+        }
+
+        const nameTakenByPlayer = Array.from(room.players.values()).some(
+          (p) => p.name.toLowerCase() === name.toLowerCase()
+        );
+        const nameTakenBySpectator = Array.from(room.spectators.values()).some(
+          (s) => s.name.toLowerCase() === name.toLowerCase()
+        );
+        if (nameTakenByPlayer || nameTakenBySpectator) {
+          const msg = "Name already taken in this room";
+          sendError(socket, msg);
+          if (callback) callback({ ok: false, error: msg });
+          return;
+        }
+
+        const sessionId = generateSessionId();
+        const spectatorId = generateSessionId();
+
+        const spectator: Spectator = {
+          id: spectatorId,
+          name,
+          sessionId,
+          socketId: socket.id,
+          isConnected: true,
+        };
+
+        room.spectators.set(spectatorId, spectator);
+        registerSession(sessionId, code);
+
+        socket.join(code);
+        socket.data.sessionId = sessionId;
+        socket.data.spectatorId = spectatorId;
+        socket.data.roomCode = code;
+        socket.data.isSpectator = true;
+
+        logger.info({ code, name }, "Spectator joined");
+
+        broadcastRoomState(io, room);
+
+        const state = buildSpectatorRoomState(room);
+        if (callback) {
+          callback({ ok: true, sessionId, spectatorId, roomCode: code, state, isSpectator: true });
+        }
+      } catch (err) {
+        logger.error({ err }, "lobby:spectate error");
+        sendError(socket, "Failed to join as spectator");
+        if (callback) (callback as (r: unknown) => void)({ ok: false, error: "Failed to join as spectator" });
+      }
+    }
+  );
+
+  socket.on(
     CLIENT_EVENTS.LOBBY_REJOIN,
     (data: { sessionId: string }, callback?: (res: unknown) => void) => {
       try {
@@ -281,6 +357,30 @@ export function registerHandlers(io: Server, socket: Socket): void {
         if (callback) callback({ ok: false, error: "Not in a room" });
         return;
       }
+
+      if (socket.data.isSpectator) {
+        const found = getSpectatorBySession(sessionId);
+        if (!found) {
+          socket.data.sessionId = undefined;
+          socket.data.spectatorId = undefined;
+          socket.data.roomCode = undefined;
+          socket.data.isSpectator = undefined;
+          if (callback) callback({ ok: true });
+          return;
+        }
+        const { room, spectator } = found;
+        room.spectators.delete(spectator.id);
+        broadcastRoomState(io, room);
+        socket.leave(room.code);
+        socket.data.sessionId = undefined;
+        socket.data.spectatorId = undefined;
+        socket.data.roomCode = undefined;
+        socket.data.isSpectator = undefined;
+        logger.info({ code: room.code, name: spectator.name }, "Spectator left room");
+        if (callback) callback({ ok: true });
+        return;
+      }
+
       const found = getPlayerBySession(sessionId);
       if (!found) {
         socket.data.sessionId = undefined;
@@ -834,6 +934,18 @@ export function registerHandlers(io: Server, socket: Socket): void {
     try {
       const sessionId = socket.data.sessionId as string;
       if (!sessionId) return;
+
+      if (socket.data.isSpectator) {
+        const found = getSpectatorBySession(sessionId);
+        if (!found) return;
+        const { room, spectator } = found;
+        spectator.isConnected = false;
+        spectator.socketId = null;
+        logger.info({ code: room.code, name: spectator.name }, "Spectator disconnected");
+        room.spectators.delete(spectator.id);
+        broadcastRoomState(io, room);
+        return;
+      }
 
       const found = getPlayerBySession(sessionId);
       if (!found) return;

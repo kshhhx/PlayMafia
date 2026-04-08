@@ -13,15 +13,19 @@ import { DayPhase } from "@/pages/DayPhase";
 import { DayVoting } from "@/pages/DayVoting";
 import { EliminationPhase } from "@/pages/EliminationPhase";
 import { EndGame } from "@/pages/EndGame";
+import { SpectatorView } from "@/pages/SpectatorView";
 import { markInteracted } from "@/lib/audio";
 
 function GameRouter() {
-  const { roomState } = useGame();
+  const { roomState, isSpectator } = useGame();
   useLocation();
 
   const phase = roomState?.phase;
 
   if (roomState && phase) {
+    if (isSpectator) {
+      return <SpectatorView />;
+    }
     if (phase === "role-reveal") {
       return <RoleReveal />;
     }
@@ -51,6 +55,7 @@ function GameRouter() {
       <Route path="/create" component={CreateRoom} />
       <Route path="/join" component={JoinRoom} />
       <Route path="/lobby" component={LobbyRoom} />
+      <Route path="/spectate" component={SpectatorView} />
       <Route>
         <Home />
       </Route>

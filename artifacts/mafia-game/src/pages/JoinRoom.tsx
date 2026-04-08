@@ -4,7 +4,7 @@ import { useGame } from "@/contexts/GameContext";
 
 export function JoinRoom() {
   const [, navigate] = useLocation();
-  const { joinRoom, error, clearError, connected } = useGame();
+  const { joinRoom, spectateRoom, error, clearError, connected } = useGame();
   const [code, setCode] = useState("");
   const [name, setName] = useState("");
   const [loading, setLoading] = useState(false);
@@ -12,6 +12,10 @@ export function JoinRoom() {
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
+    await handleJoin(false);
+  }
+
+  async function handleJoin(asSpectator: boolean) {
     const trimmedCode = code.trim().toUpperCase();
     const trimmedName = name.trim();
 
@@ -31,10 +35,12 @@ export function JoinRoom() {
     setLocalError("");
     clearError();
     setLoading(true);
-    const res = await joinRoom(trimmedCode, trimmedName);
+    const res = asSpectator
+      ? await spectateRoom(trimmedCode, trimmedName)
+      : await joinRoom(trimmedCode, trimmedName);
     setLoading(false);
     if (res.ok) {
-      navigate("/lobby");
+      navigate(asSpectator ? "/spectate" : "/lobby");
     }
   }
 
@@ -103,6 +109,15 @@ export function JoinRoom() {
             disabled={loading || !connected || code.length !== 6 || !name.trim()}
           >
             {loading ? "Joining..." : "Join Game"}
+          </button>
+
+          <button
+            type="button"
+            className="btn-ghost w-full py-2.5"
+            disabled={loading || !connected || code.length !== 6 || !name.trim()}
+            onClick={() => handleJoin(true)}
+          >
+            Watch as Spectator
           </button>
         </form>
 
