@@ -2,10 +2,17 @@ import React, {
   createContext,
   useContext,
   useEffect,
+  useRef,
   useState,
   useCallback,
 } from "react";
 import { getSocket } from "@/lib/socket";
+import {
+  playNightStart,
+  playDayStart,
+  playElimination,
+  playGameEnd,
+} from "@/lib/audio";
 import type {
   RoomPublicState,
   RoleRevealInfo,
@@ -56,12 +63,46 @@ export function GameProvider({ children }: { children: React.ReactNode }) {
   const [error, setError] = useState<string | null>(null);
   const [revoteNotice, setRevoteNotice] = useState<string | null>(null);
 
+  const prevPhaseRef = useRef<string | null>(null);
+  const isRejoinRef = useRef(false);
+
+  useEffect(() => {
+    if (!roomState) return;
+    const phase = roomState.phase;
+    const prev = prevPhaseRef.current;
+
+    if (isRejoinRef.current) {
+      prevPhaseRef.current = phase;
+      isRejoinRef.current = false;
+      return;
+    }
+
+    if (phase !== prev) {
+      if (phase === "night") {
+        playNightStart();
+      } else if (phase === "day" || phase === "day-voting") {
+        if (prev !== "day" && prev !== "day-voting") {
+          playDayStart();
+        }
+      } else if (phase === "elimination") {
+        playElimination();
+      } else if (phase === "end") {
+        const winner = roomState.winner;
+        if (winner === "mafia" || winner === "civilian") {
+          playGameEnd(winner);
+        }
+      }
+      prevPhaseRef.current = phase;
+    }
+  }, [roomState]);
+
   useEffect(() => {
     const socket = getSocket();
 
     const attemptRejoin = () => {
       const savedId = sessionStorage.getItem(SESSION_KEY);
       if (savedId) {
+        isRejoinRef.current = true;
         socket.emit("lobby:rejoin", { sessionId: savedId }, (res: LobbyJoinResponse) => {
           if (res.ok && res.sessionId && res.playerId && res.roomCode) {
             sessionStorage.setItem(SESSION_KEY, res.sessionId);
@@ -69,8 +110,10 @@ export function GameProvider({ children }: { children: React.ReactNode }) {
             setPlayerId(res.playerId);
             setRoomCode(res.roomCode);
             if (res.state) setRoomState(res.state);
+            else isRejoinRef.current = false;
           } else {
             sessionStorage.removeItem(SESSION_KEY);
+            isRejoinRef.current = false;
           }
         });
       }

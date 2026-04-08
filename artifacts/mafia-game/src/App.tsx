@@ -1,6 +1,8 @@
+import { useEffect } from "react";
 import { Switch, Route, Router as WouterRouter, useLocation } from "wouter";
 import { GameProvider, useGame } from "@/contexts/GameContext";
 import { PausedOverlay } from "@/components/PausedOverlay";
+import { MuteButton } from "@/components/MuteButton";
 import { Home } from "@/pages/Home";
 import { CreateRoom } from "@/pages/CreateRoom";
 import { JoinRoom } from "@/pages/JoinRoom";
@@ -11,10 +13,11 @@ import { DayPhase } from "@/pages/DayPhase";
 import { DayVoting } from "@/pages/DayVoting";
 import { EliminationPhase } from "@/pages/EliminationPhase";
 import { EndGame } from "@/pages/EndGame";
+import { markInteracted } from "@/lib/audio";
 
 function GameRouter() {
-  const { roomState, playerId } = useGame();
-  const [, navigate] = useLocation();
+  const { roomState } = useGame();
+  useLocation();
 
   const phase = roomState?.phase;
 
@@ -55,12 +58,27 @@ function GameRouter() {
   );
 }
 
+function AudioInteractionGate() {
+  useEffect(() => {
+    const handler = () => markInteracted();
+    window.addEventListener("pointerdown", handler, { once: true });
+    window.addEventListener("keydown", handler, { once: true });
+    return () => {
+      window.removeEventListener("pointerdown", handler);
+      window.removeEventListener("keydown", handler);
+    };
+  }, []);
+  return null;
+}
+
 function App() {
   return (
     <GameProvider>
       <WouterRouter base={import.meta.env.BASE_URL.replace(/\/$/, "")}>
+        <AudioInteractionGate />
         <GameRouter />
         <PausedOverlay />
+        <MuteButton />
       </WouterRouter>
     </GameProvider>
   );
