@@ -63,13 +63,6 @@ export function QrModal({ code, url, onClose }: QrModalProps) {
           Point a camera at the code to open the game directly
         </p>
 
-        <div
-          className="px-3 py-1.5 rounded-sm"
-          style={{ background: "hsl(20 18% 10%)" }}
-        >
-          <span className="noir-type text-sm tracking-[0.25em] gold-text">{url}</span>
-        </div>
-
         <button className="btn-ghost w-full text-sm" onClick={onClose}>
           Close
         </button>
