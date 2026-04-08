@@ -26,6 +26,13 @@ export interface EliminationEventView {
   round: number;
 }
 
+export interface ChronicleEntry {
+  round: number;
+  nightKill: string | null;
+  nightSilence: string | null;
+  dayElimination: string | null;
+}
+
 export interface RoomPublicState {
   code: string;
   hostId: string;
@@ -50,6 +57,7 @@ export interface RoomPublicState {
   eliminationEvent?: EliminationEventView | null;
   winner?: string | null;
   endRoles?: Record<string, RoleId>;
+  gameHistory?: ChronicleEntry[];
 }
 
 function getPlayerViews(room: Room): PlayerView[] {
@@ -164,6 +172,12 @@ export function buildPlayerRoomState(
   if (phase.type === "end") {
     base.winner = phase.winner;
     base.endRoles = phase.roles;
+    base.gameHistory = room.history.map((gr) => ({
+      round: gr.round,
+      nightKill: gr.nightResult?.eliminated?.playerName ?? null,
+      nightSilence: gr.nightResult?.silenced?.playerName ?? null,
+      dayElimination: gr.dayElimination?.playerName ?? null,
+    }));
   }
 
   return base;

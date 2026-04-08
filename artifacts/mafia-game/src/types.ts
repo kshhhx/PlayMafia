@@ -32,6 +32,13 @@ export interface EliminationEvent {
   round: number;
 }
 
+export interface ChronicleEntry {
+  round: number;
+  nightKill: string | null;
+  nightSilence: string | null;
+  dayElimination: string | null;
+}
+
 export interface RoomPublicState {
   code: string;
   hostId: string;
@@ -57,6 +64,7 @@ export interface RoomPublicState {
 
   winner?: "civilian" | "mafia";
   endRoles?: Record<string, RoleId>;
+  gameHistory?: ChronicleEntry[];
 }
 
 export interface RoleRevealInfo {

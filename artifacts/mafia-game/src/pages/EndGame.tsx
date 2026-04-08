@@ -1,6 +1,6 @@
 import { useGame } from "@/contexts/GameContext";
 import { useLocation } from "wouter";
-import type { RoleId } from "@/types";
+import type { RoleId, ChronicleEntry } from "@/types";
 
 const ROLE_LABELS: Record<RoleId, string> = {
   bystander: "Bystander",
@@ -173,6 +173,46 @@ export function EndGame() {
                 </div>
               </div>
             )}
+          </div>
+        )}
+
+        {/* Chronicle */}
+        {roomState.gameHistory && roomState.gameHistory.length > 0 && (
+          <div className="noir-card p-5 space-y-4 text-left">
+            <div className="noir-type text-xs text-[hsl(43_74%_49%/0.6)] uppercase tracking-widest">
+              The Chronicle
+            </div>
+            <div className="space-y-4">
+              {[...roomState.gameHistory].reverse().map((entry: ChronicleEntry) => {
+                const events: string[] = [];
+                if (entry.nightKill) {
+                  events.push(`${entry.nightKill} was killed by the Mafia.`);
+                }
+                if (entry.nightSilence) {
+                  events.push(`${entry.nightSilence} was silenced.`);
+                }
+                if (entry.dayElimination) {
+                  events.push(`${entry.dayElimination} was voted out.`);
+                }
+                if (events.length === 0) {
+                  events.push("No one was killed.");
+                }
+                return (
+                  <div key={entry.round} className="space-y-1">
+                    <div className="noir-type text-xs text-[hsl(43_74%_49%)] uppercase tracking-widest">
+                      Round {entry.round}
+                    </div>
+                    <ul className="space-y-0.5">
+                      {events.map((ev, i) => (
+                        <li key={i} className="text-sm text-[hsl(35_15%_55%)] pl-3 border-l border-[hsl(35_15%_20%)]">
+                          {ev}
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                );
+              })}
+            </div>
           </div>
         )}
 

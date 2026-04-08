@@ -146,9 +146,10 @@ function HowToPlay({ onBack }: { onBack: () => void }) {
             <section className="space-y-2">
               <h2 className="noir-headline text-xl gold-text">The Night</h2>
               <p>
-                Everyone closes their eyes. The app handles each role's action privately.
-                Mafia members see each other and coordinate their kill vote. When all
-                actions are in, the night resolves.
+                Everyone stays alert. Each player privately inputs their night action
+                through the app at the same time — no eye-closing, no waiting your turn.
+                Once every player has submitted, the server resolves all actions in order
+                and the night result is revealed to the group.
               </p>
             </section>
 
