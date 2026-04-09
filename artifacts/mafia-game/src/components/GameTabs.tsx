@@ -4,8 +4,8 @@ type TabId = "announcements" | "actions" | "identity";
 
 const TAB_LABELS: Record<TabId, string> = {
   announcements: "Announcements",
-  actions: "Actions",
-  identity: "Identity",
+  actions: "Actions 🤫",
+  identity: "Identity 🫣",
 };
 
 interface GameTabsProps {
@@ -15,6 +15,7 @@ interface GameTabsProps {
   identity: ReactNode;
   hostControls?: ReactNode;
   header?: ReactNode;
+  forceTab?: TabId;
 }
 
 export function GameTabs({
@@ -24,8 +25,11 @@ export function GameTabs({
   identity,
   hostControls,
   header,
+  forceTab,
 }: GameTabsProps) {
   const [activeTab, setActiveTab] = useState<TabId>(defaultTab);
+
+  const displayTab = forceTab ?? activeTab;
 
   return (
     <div className="min-h-screen game-phase flex flex-col">
@@ -42,8 +46,8 @@ export function GameTabs({
           {(["announcements", "actions", "identity"] as TabId[]).map((tab) => (
             <button
               key={tab}
-              className={`game-tab ${activeTab === tab ? "game-tab-active" : ""}`}
-              onClick={() => setActiveTab(tab)}
+              className={`game-tab ${displayTab === tab ? "game-tab-active" : ""}`}
+              onClick={() => { if (!forceTab) setActiveTab(tab); }}
             >
               {TAB_LABELS[tab]}
             </button>
@@ -54,9 +58,9 @@ export function GameTabs({
       {/* Tab content */}
       <div className="flex-1 px-4 pb-8 pt-4">
         <div className="max-w-md mx-auto space-y-5">
-          {activeTab === "announcements" && announcements}
-          {activeTab === "actions" && actions}
-          {activeTab === "identity" && identity}
+          {displayTab === "announcements" && announcements}
+          {displayTab === "actions" && actions}
+          {displayTab === "identity" && identity}
 
           {/* Host controls always visible at bottom */}
           {hostControls && (

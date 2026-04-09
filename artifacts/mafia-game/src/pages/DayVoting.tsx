@@ -125,6 +125,10 @@ export function DayVoting() {
 
   const actionsContent = (
     <div className="space-y-4">
+      <p className="text-[hsl(35_15%_45%)] text-xs italic">
+        Perform all actions in secrecy — do not reveal your choices.
+      </p>
+
       {/* Voting UI */}
       {!results && canVote && (
         <div className="space-y-3">
@@ -145,13 +149,16 @@ export function DayVoting() {
                 </span>
               </button>
             ))}
-            <button
-              className={`vote-btn ${currentVote === "abstain" ? "vote-selected" : ""}`}
-              onClick={() => !hasVoted && setLocalVote("abstain")}
-              disabled={hasVoted}
-            >
-              Abstain
-            </button>
+            {/* Abstain only on first vote, not on re-votes */}
+            {!revoteNotice && (
+              <button
+                className={`vote-btn ${currentVote === "abstain" ? "vote-selected" : ""}`}
+                onClick={() => !hasVoted && setLocalVote("abstain")}
+                disabled={hasVoted}
+              >
+                Abstain
+              </button>
+            )}
           </div>
 
           {!hasVoted && (
@@ -209,6 +216,7 @@ export function DayVoting() {
   return (
     <GameTabs
       defaultTab="actions"
+      forceTab={results ? "announcements" : undefined}
       header={header}
       announcements={announcementsContent}
       actions={actionsContent}

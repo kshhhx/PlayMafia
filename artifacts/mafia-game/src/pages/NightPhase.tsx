@@ -49,6 +49,17 @@ export function NightPhase() {
   const progress = roomState.nightProgress;
   const mafiaVotes = roomState.mafiaKillVotes ?? {};
 
+  function getKillVoteBorderStyle(targetId: string): React.CSSProperties {
+    if (submitted || !mafiaKillVote) return {};
+    const count = Object.values(mafiaVotes).filter((v) => v === targetId).length;
+    if (count === 0) return {};
+    const thickness = count === 1 ? "1px" : count === 2 ? "3px" : "5px";
+    return {
+      outline: `${thickness} solid hsl(0 65% 50% / 0.75)`,
+      boxShadow: `0 0 ${count * 4}px hsl(0 65% 50% / 0.4)`,
+    };
+  }
+
   function handleSubmit() {
     const payload: { suspicionVote?: string; roleAction?: string; mafiaKillVote?: string } = {};
 
@@ -173,14 +184,17 @@ export function NightPhase() {
 
   const actionsContent = (
     <div className="space-y-5">
-      {/* Suspicion vote */}
+      <p className="text-[hsl(35_15%_45%)] text-xs italic">
+        Perform all actions in secrecy — do not reveal your choices.
+      </p>
+
+      {/* Suspicion vote — no abstain in night phase */}
       <VoteSection
         title="Suspicion Vote"
         subtitle="Social signal only — zero gameplay effect"
         players={alivePlayers}
         selected={suspicionVote}
         onSelect={setSuspicionVote}
-        showAbstain
         disabled={submitted}
       />
 
@@ -208,7 +222,7 @@ export function NightPhase() {
         />
       )}
 
-      {/* Godfather: silence */}
+      {/* Godfather: silence — no abstain in night phase */}
       {roleId === "godfather" && (
         <VoteSection
           title="Silence"
@@ -216,12 +230,11 @@ export function NightPhase() {
           players={alivePlayers}
           selected={roleAction}
           onSelect={setRoleAction}
-          showAbstain
           disabled={submitted}
         />
       )}
 
-      {/* Mafia kill vote */}
+      {/* Mafia kill vote — no abstain button, border hints for crew votes */}
       {(roleId === "thug" || roleId === "godfather") && (
         <div className="space-y-3">
           <div className="space-y-0.5">
@@ -237,19 +250,13 @@ export function NightPhase() {
               <button
                 key={p.id}
                 className={`vote-btn ${mafiaKillVote === p.id ? "vote-selected" : ""}`}
+                style={getKillVoteBorderStyle(p.id)}
                 onClick={() => setMafiaKillVote(p.id)}
                 disabled={submitted}
               >
                 {p.name}
               </button>
             ))}
-            <button
-              className={`vote-btn ${mafiaKillVote === "abstain" ? "vote-selected" : ""}`}
-              onClick={() => setMafiaKillVote("abstain")}
-              disabled={submitted}
-            >
-              Abstain
-            </button>
           </div>
         </div>
       )}
@@ -276,6 +283,7 @@ export function NightPhase() {
   return (
     <GameTabs
       defaultTab="actions"
+      forceTab={submitted ? "announcements" : undefined}
       header={header}
       announcements={announcementsContent}
       actions={actionsContent}
