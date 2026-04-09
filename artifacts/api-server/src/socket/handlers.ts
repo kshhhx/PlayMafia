@@ -1188,7 +1188,7 @@ function resolveDayVoteRound(io: Server, room: Room): void {
       if (currentRoom.paused) return;
       currentRoom.pendingTransition = null;
       startNightPhase(io, currentRoom, round + 1);
-    }, 5000);
+    }, 3000);
   } else {
     const histEntry = room.history.find((h) => h.round === round);
     if (histEntry) {

@@ -1,4 +1,4 @@
-import { useEffect } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Switch, Route, Router as WouterRouter, useLocation } from "wouter";
 import { GameProvider, useGame } from "@/contexts/GameContext";
 import { PausedOverlay } from "@/components/PausedOverlay";
@@ -12,15 +12,47 @@ import { NightPhase } from "@/pages/NightPhase";
 import { DayPhase } from "@/pages/DayPhase";
 import { DayVoting } from "@/pages/DayVoting";
 import { EliminationPhase } from "@/pages/EliminationPhase";
+import { PhaseTransitionScreen } from "@/pages/PhaseTransitionScreen";
 import { EndGame } from "@/pages/EndGame";
 import { SpectatorView } from "@/pages/SpectatorView";
 import { markInteracted } from "@/lib/audio";
+import type { NightEliminatedInfo, NightSilencedInfo, SuspicionEntry } from "@/types";
+
+interface TransitionSnapshot {
+  nightEliminated?: NightEliminatedInfo | null;
+  nightSilenced?: NightSilencedInfo | null;
+  suspicionBoard?: SuspicionEntry[];
+  round?: number | null;
+}
 
 function GameRouter() {
   const { roomState, isSpectator } = useGame();
   useLocation();
 
   const phase = roomState?.phase;
+  const prevPhaseRef = useRef<string | undefined>(undefined);
+  const [transitionSnapshot, setTransitionSnapshot] = useState<TransitionSnapshot | null>(null);
+
+  useEffect(() => {
+    const prevPhase = prevPhaseRef.current;
+
+    if (prevPhase === "night" && phase === "day" && roomState) {
+      setTransitionSnapshot({
+        nightEliminated: roomState.nightEliminated,
+        nightSilenced: roomState.nightSilenced,
+        suspicionBoard: roomState.suspicionBoard,
+        round: roomState.round,
+      });
+    } else if (phase !== "day") {
+      setTransitionSnapshot(null);
+    }
+
+    prevPhaseRef.current = phase;
+  }, [phase, roomState]);
+
+  const handleTransitionDone = useCallback(() => {
+    setTransitionSnapshot(null);
+  }, []);
 
   if (roomState && phase) {
     if (isSpectator) {
@@ -33,6 +65,17 @@ function GameRouter() {
       return <NightPhase />;
     }
     if (phase === "day") {
+      if (transitionSnapshot) {
+        return (
+          <PhaseTransitionScreen
+            nightEliminated={transitionSnapshot.nightEliminated}
+            nightSilenced={transitionSnapshot.nightSilenced}
+            suspicionBoard={transitionSnapshot.suspicionBoard}
+            round={transitionSnapshot.round}
+            onDone={handleTransitionDone}
+          />
+        );
+      }
       return <DayPhase />;
     }
     if (phase === "day-voting") {
