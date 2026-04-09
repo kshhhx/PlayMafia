@@ -5,7 +5,7 @@ import { RoleCard } from "@/components/RoleCard";
 import { PlayerList } from "@/components/PlayerList";
 
 export function DayPhase() {
-  const { roomState, playerId, myRole, detectiveResults } = useGame();
+  const { roomState, playerId, myRole, detectiveResults, justBecameHost } = useGame();
 
   if (!roomState) return null;
 
@@ -151,6 +151,12 @@ export function DayPhase() {
 
   const actionsContent = (
     <div className="space-y-4">
+      {justBecameHost && (
+        <div className="noir-card p-3 border-[hsl(43_74%_49%/0.5)] text-center">
+          <p className="gold-text text-sm font-semibold">You are now the Host.</p>
+          <p className="text-[hsl(35_15%_45%)] text-sm">Game controls have been passed to you. Open voting when the group is ready.</p>
+        </div>
+      )}
       {isHost ? (
         <div className="space-y-2">
           <p className="text-[hsl(35_15%_50%)] text-sm">

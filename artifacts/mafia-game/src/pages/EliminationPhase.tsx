@@ -2,7 +2,7 @@ import { useGame } from "@/contexts/GameContext";
 import { HostControls } from "@/components/HostControls";
 
 export function EliminationPhase() {
-  const { roomState, playerId } = useGame();
+  const { roomState, playerId, justBecameHost } = useGame();
 
   if (!roomState) return null;
 
@@ -58,6 +58,14 @@ export function EliminationPhase() {
         <p className="text-[hsl(35_15%_40%)] text-sm">
           Night falls again shortly...
         </p>
+
+        {/* Host transfer notice */}
+        {justBecameHost && (
+          <div className="noir-card p-3 border-[hsl(43_74%_49%/0.5)] text-center">
+            <p className="gold-text text-sm font-semibold">You are now the Host.</p>
+            <p className="text-[hsl(35_15%_45%)] text-sm">Game controls have been passed to you.</p>
+          </div>
+        )}
 
         {/* Host controls */}
         {isHost && (

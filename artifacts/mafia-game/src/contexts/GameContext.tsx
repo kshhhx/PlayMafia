@@ -36,6 +36,7 @@ interface GameContextValue {
   revoteNotice: string | null;
   isSpectator: boolean;
   spectatorName: string | null;
+  justBecameHost: boolean;
   clearError: () => void;
   createRoom: (playerName: string) => Promise<LobbyJoinResponse>;
   joinRoom: (roomCode: string, playerName: string) => Promise<LobbyJoinResponse>;
@@ -71,8 +72,10 @@ export function GameProvider({ children }: { children: React.ReactNode }) {
   const [revoteNotice, setRevoteNotice] = useState<string | null>(null);
   const [isSpectator, setIsSpectator] = useState(false);
   const [spectatorName, setSpectatorName] = useState<string | null>(null);
+  const [justBecameHost, setJustBecameHost] = useState(false);
 
   const prevPhaseRef = useRef<string | null>(null);
+  const prevHostIdRef = useRef<string | null>(null);
   const isRejoinRef = useRef(false);
 
   useEffect(() => {
@@ -82,6 +85,7 @@ export function GameProvider({ children }: { children: React.ReactNode }) {
 
     if (isRejoinRef.current) {
       prevPhaseRef.current = phase;
+      prevHostIdRef.current = roomState.hostId;
       isRejoinRef.current = false;
       return;
     }
@@ -103,7 +107,19 @@ export function GameProvider({ children }: { children: React.ReactNode }) {
       }
       prevPhaseRef.current = phase;
     }
-  }, [roomState]);
+
+    const prevHostId = prevHostIdRef.current;
+    if (
+      prevHostId !== null &&
+      prevHostId !== roomState.hostId &&
+      playerId !== null &&
+      roomState.hostId === playerId
+    ) {
+      setJustBecameHost(true);
+      setTimeout(() => setJustBecameHost(false), 8000);
+    }
+    prevHostIdRef.current = roomState.hostId;
+  }, [roomState, playerId]);
 
   useEffect(() => {
     const socket = getSocket();
@@ -377,6 +393,7 @@ export function GameProvider({ children }: { children: React.ReactNode }) {
         leaveRoom,
         restartGame,
         kickPlayer,
+        justBecameHost,
       }}
     >
       {children}

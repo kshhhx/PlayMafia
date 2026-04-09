@@ -34,6 +34,16 @@ function sendError(socket: Socket, message: string): void {
   socket.emit(SERVER_EVENTS.ROOM_ERROR, { message });
 }
 
+function transferHostIfNeeded(room: Room, eliminatedPlayerId: string): string | null {
+  if (room.hostId !== eliminatedPlayerId) return null;
+  const candidates = getAlivePlayers(room).filter((p) => p.id !== eliminatedPlayerId);
+  if (candidates.length === 0) return null;
+  const newHost = candidates[Math.floor(Math.random() * candidates.length)];
+  room.hostId = newHost.id;
+  logger.info({ code: room.code, newHostId: newHost.id, newHostName: newHost.name }, "Host transferred after elimination");
+  return newHost.id;
+}
+
 export function registerHandlers(io: Server, socket: Socket): void {
   socket.on(
     CLIENT_EVENTS.LOBBY_CREATE,
@@ -804,6 +814,11 @@ export function registerHandlers(io: Server, socket: Socket): void {
         broadcastRoomState(io, room);
         io.to(room.code).emit(SERVER_EVENTS.DAY_VOTE_OPENED, {});
         if (callback) callback({ ok: true });
+
+        if (voteRound.eligibleVoters.length === 0) {
+          logger.info({ code: room.code, round }, "No eligible voters — auto-resolving day vote");
+          resolveDayVoteRound(io, room);
+        }
       } catch (err) {
         logger.error({ err }, "day:vote:start error");
         sendError(socket, "Failed to start voting");
@@ -1090,6 +1105,10 @@ function resolveNight(io: Server, room: Room): void {
 
   const nightResult = resolveNightActions(room, actions);
 
+  if (nightResult.eliminated) {
+    transferHostIfNeeded(room, nightResult.eliminated.playerId);
+  }
+
   room.history.push({
     round,
     nightResult,
@@ -1128,6 +1147,7 @@ function resolveDayVoteRound(io: Server, room: Room): void {
         playerName: eliminatedPlayer?.name ?? "Unknown",
         round,
       };
+      transferHostIfNeeded(room, resolution.eliminated);
     }
 
     const histEntry = room.history.find((h) => h.round === round);
@@ -1190,6 +1210,11 @@ function resolveDayVoteRound(io: Server, room: Room): void {
       label: newVoteRound.label,
       tied: resolution.tied,
     });
+
+    if (newVoteRound.eligibleVoters.length === 0) {
+      logger.info({ code: room.code, round }, "No eligible voters in re-vote — auto-resolving");
+      resolveDayVoteRound(io, room);
+    }
   }
 }
 
