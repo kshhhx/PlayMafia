@@ -90,6 +90,7 @@ export function registerHandlers(io: Server, socket: Socket): void {
           pausedPhase: null,
           pendingTransition: null,
           createdAt: Date.now(),
+          mysteryMode: true,
         };
 
         setRoom(room);
@@ -538,6 +539,50 @@ export function registerHandlers(io: Server, socket: Socket): void {
         logger.error({ err }, "lobby:kick error");
         sendError(socket, "Failed to kick player");
         if (callback) (callback as (r: unknown) => void)({ ok: false, error: "Failed to kick player" });
+      }
+    }
+  );
+
+  socket.on(
+    CLIENT_EVENTS.LOBBY_SET_MYSTERY_MODE,
+    (data: { mysteryMode: boolean }, callback?: (res: unknown) => void) => {
+      try {
+        const sessionId = socket.data.sessionId as string;
+        const found = getPlayerBySession(sessionId);
+        if (!found) {
+          const msg = "Not in a room";
+          sendError(socket, msg);
+          if (callback) callback({ ok: false, error: msg });
+          return;
+        }
+
+        const { room, player } = found;
+
+        if (player.id !== room.hostId) {
+          const msg = "Only the host can change mystery mode";
+          sendError(socket, msg);
+          if (callback) callback({ ok: false, error: msg });
+          return;
+        }
+
+        if (room.phase.type !== "lobby") {
+          const msg = "Can only change mystery mode in the lobby";
+          sendError(socket, msg);
+          if (callback) callback({ ok: false, error: msg });
+          return;
+        }
+
+        room.mysteryMode = Boolean(data?.mysteryMode);
+
+        logger.info({ code: room.code, mysteryMode: room.mysteryMode }, "Mystery mode updated");
+
+        broadcastRoomState(io, room);
+
+        if (callback) callback({ ok: true });
+      } catch (err) {
+        logger.error({ err }, "lobby:set-mystery-mode error");
+        sendError(socket, "Failed to update mystery mode");
+        if (callback) (callback as (r: unknown) => void)({ ok: false, error: "Failed to update mystery mode" });
       }
     }
   );

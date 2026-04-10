@@ -6,6 +6,7 @@ export const CLIENT_EVENTS = {
   LOBBY_LEAVE: "lobby:leave",
   LOBBY_RESTART: "lobby:restart",
   LOBBY_KICK: "lobby:kick",
+  LOBBY_SET_MYSTERY_MODE: "lobby:set-mystery-mode",
   GAME_START: "game:start",
   NIGHT_ACTION: "night:action",
   MAFIA_KILL_VOTE: "mafia:kill:vote",

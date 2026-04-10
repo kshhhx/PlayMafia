@@ -5,7 +5,7 @@ import { QrModal } from "@/components/QrModal";
 
 export function LobbyRoom() {
   const [, navigate] = useLocation();
-  const { roomState, playerId, startGame, leaveRoom, kickPlayer, error, clearError, isSpectator } = useGame();
+  const { roomState, playerId, startGame, leaveRoom, kickPlayer, error, clearError, isSpectator, setMysteryMode } = useGame();
   const [copied, setCopied] = useState(false);
   const [showQr, setShowQr] = useState(false);
 
@@ -161,6 +161,54 @@ export function LobbyRoom() {
             </div>
           </div>
         )}
+
+        {/* Mystery Mode toggle */}
+        <div className="noir-card p-4 space-y-2">
+          <div className="flex items-center justify-between">
+            <div>
+              <div className="noir-type text-xs tracking-widest text-[hsl(35_15%_45%)] uppercase">
+                Mystery Mode
+              </div>
+              <p className="text-[hsl(35_15%_40%)] text-xs mt-0.5">
+                {roomState.mysteryMode
+                  ? "Roles and vote details are hidden"
+                  : "Roles and vote details are revealed"}
+              </p>
+            </div>
+            {isHost ? (
+              <button
+                role="switch"
+                aria-checked={roomState.mysteryMode}
+                onClick={() => setMysteryMode(!roomState.mysteryMode)}
+                className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors focus:outline-none ${
+                  roomState.mysteryMode
+                    ? "bg-[hsl(43_74%_45%)]"
+                    : "bg-[hsl(20_18%_20%)]"
+                }`}
+              >
+                <span
+                  className={`inline-block h-4 w-4 transform rounded-full bg-white transition-transform ${
+                    roomState.mysteryMode ? "translate-x-6" : "translate-x-1"
+                  }`}
+                />
+              </button>
+            ) : (
+              <div
+                className={`relative inline-flex h-6 w-11 items-center rounded-full ${
+                  roomState.mysteryMode
+                    ? "bg-[hsl(43_74%_45%/0.5)]"
+                    : "bg-[hsl(20_18%_20%)]"
+                }`}
+              >
+                <span
+                  className={`inline-block h-4 w-4 transform rounded-full bg-white/60 ${
+                    roomState.mysteryMode ? "translate-x-6" : "translate-x-1"
+                  }`}
+                />
+              </div>
+            )}
+          </div>
+        </div>
 
         {/* Error */}
         {error && (

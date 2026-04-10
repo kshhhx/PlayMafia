@@ -1,5 +1,6 @@
 import { useGame } from "@/contexts/GameContext";
 import { HostControls } from "@/components/HostControls";
+import { getRoleDisplayName } from "@/lib/utils";
 
 export function EliminationPhase() {
   const { roomState, playerId, justBecameHost } = useGame();
@@ -8,6 +9,8 @@ export function EliminationPhase() {
 
   const isHost = roomState.hostId === playerId;
   const event = roomState.eliminationEvent;
+  const eliminationRoleId = roomState.eliminationRoleId;
+  const mysteryMode = roomState.mysteryMode;
 
   return (
     <div className="min-h-screen bg-background flex flex-col items-center justify-center p-6 space-y-8">
@@ -32,6 +35,16 @@ export function EliminationPhase() {
                   {event.type === "night-kill" ? "Killed in the night" : "Voted out by the town"}
                 </span>
               </div>
+              {!mysteryMode && eliminationRoleId && (
+                <div className="mt-2">
+                  <span className="noir-type text-xs text-[hsl(35_15%_45%)] uppercase tracking-widest">
+                    Role revealed:
+                  </span>
+                  <span className="ml-2 gold-text text-sm font-semibold">
+                    {getRoleDisplayName(eliminationRoleId)}
+                  </span>
+                </div>
+              )}
             </div>
           </>
         ) : (

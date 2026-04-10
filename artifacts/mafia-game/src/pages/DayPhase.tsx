@@ -3,6 +3,7 @@ import { HostControls } from "@/components/HostControls";
 import { GameTabs } from "@/components/GameTabs";
 import { RoleCard } from "@/components/RoleCard";
 import { PlayerList } from "@/components/PlayerList";
+import { getRoleDisplayName } from "@/lib/utils";
 
 export function DayPhase() {
   const { roomState, playerId, myRole, detectiveResults, justBecameHost } = useGame();
@@ -38,11 +39,18 @@ export function DayPhase() {
         </div>
 
         {nightElim ? (
-          <div className="flex items-center gap-2">
-            <div className="w-2 h-2 rounded-full bg-[hsl(0_65%_40%)]" />
-            <span className="text-[hsl(40_30%_70%)]">
-              <span className="font-bold blood-text">{nightElim.playerName}</span> was found dead.
-            </span>
+          <div className="space-y-1">
+            <div className="flex items-center gap-2">
+              <div className="w-2 h-2 rounded-full bg-[hsl(0_65%_40%)]" />
+              <span className="text-[hsl(40_30%_70%)]">
+                <span className="font-bold blood-text">{nightElim.playerName}</span> was found dead.
+              </span>
+            </div>
+            {!roomState.mysteryMode && nightElim.roleId && (
+              <div className="ml-4 text-xs text-[hsl(35_15%_45%)]">
+                Role revealed: <span className="gold-text font-semibold">{getRoleDisplayName(nightElim.roleId)}</span>
+              </div>
+            )}
           </div>
         ) : (
           <div className="flex items-center gap-2">

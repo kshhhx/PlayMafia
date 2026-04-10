@@ -55,6 +55,7 @@ interface GameContextValue {
   leaveRoom: () => void;
   restartGame: () => void;
   kickPlayer: (targetPlayerId: string) => void;
+  setMysteryMode: (enabled: boolean) => void;
 }
 
 const GameContext = createContext<GameContextValue | null>(null);
@@ -348,6 +349,10 @@ export function GameProvider({ children }: { children: React.ReactNode }) {
     getSocket().emit("lobby:kick", { targetPlayerId });
   }, []);
 
+  const setMysteryMode = useCallback((enabled: boolean) => {
+    getSocket().emit("lobby:set-mystery-mode", { mysteryMode: enabled });
+  }, []);
+
   const leaveRoom = useCallback(() => {
     const socket = getSocket();
     socket.emit("lobby:leave");
@@ -393,6 +398,7 @@ export function GameProvider({ children }: { children: React.ReactNode }) {
         leaveRoom,
         restartGame,
         kickPlayer,
+        setMysteryMode,
         justBecameHost,
       }}
     >

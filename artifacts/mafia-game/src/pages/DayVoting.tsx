@@ -113,6 +113,24 @@ export function DayVoting() {
         </div>
       )}
 
+      {/* Vote breakdown (visible when mystery mode is off) */}
+      {results && !roomState.mysteryMode && roomState.dayVoteBreakdown && roomState.dayVoteBreakdown.length > 0 && (
+        <div className="noir-card p-4 space-y-3">
+          <div className="noir-type text-xs text-[hsl(35_15%_45%)] uppercase tracking-widest">
+            Who Voted for Whom
+          </div>
+          <div className="space-y-1">
+            {roomState.dayVoteBreakdown.map((entry, i) => (
+              <div key={i} className="flex items-center gap-2 text-sm text-[hsl(40_30%_65%)]">
+                <span className="font-medium text-[hsl(40_30%_75%)]">{entry.voterName}</span>
+                <span className="text-[hsl(35_15%_40%)]">→</span>
+                <span>{entry.targetName}</span>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+
       {/* Player list */}
       <div className="noir-card p-4 space-y-2">
         <div className="noir-type text-xs text-[hsl(35_15%_45%)] uppercase tracking-widest mb-1">

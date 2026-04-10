@@ -38,12 +38,18 @@ export interface ChronicleEntry {
   dayElimination: string | null;
 }
 
+export interface VoteBreakdownEntry {
+  voterName: string;
+  targetName: string;
+}
+
 export interface RoomPublicState {
   code: string;
   hostId: string;
   phase: string;
   round: number | null;
   paused: boolean;
+  mysteryMode: boolean;
   players: PlayerView[];
   spectators: SpectatorView[];
   nightProgress?: { submitted: number; total: number };
@@ -53,14 +59,16 @@ export interface RoomPublicState {
     playerName: string;
     count: number;
   }>;
-  nightEliminated?: { playerName: string } | null;
+  nightEliminated?: { playerName: string; roleId?: RoleId } | null;
   nightSilenced?: { playerName: string } | null;
   dayVoteLabel?: string;
   dayVoteEligibleTargets?: string[];
   dayVoteMyVote?: string | null;
   dayVoteResults?: Record<string, number> | null;
+  dayVoteBreakdown?: VoteBreakdownEntry[] | null;
   mafiaKillVotes?: Record<string, string>;
   eliminationEvent?: EliminationEventView | null;
+  eliminationRoleId?: RoleId | null;
   winner?: string | null;
   endRoles?: Record<string, RoleId>;
   gameHistory?: ChronicleEntry[];
@@ -121,6 +129,7 @@ export function buildPlayerRoomState(
     phase: room.phase.type,
     round: null,
     paused: room.paused,
+    mysteryMode: room.mysteryMode,
     players: getPlayerViews(room),
     spectators: getSpectatorViews(room),
   };
@@ -146,9 +155,15 @@ export function buildPlayerRoomState(
     base.round = phase.round;
     const nr = phase.nightResult;
     base.suspicionBoard = nr.suspicionBoard;
-    base.nightEliminated = nr.eliminated
-      ? { playerName: nr.eliminated.playerName }
-      : null;
+    if (nr.eliminated) {
+      const eliminatedPlayer = room.players.get(nr.eliminated.playerId);
+      base.nightEliminated = {
+        playerName: nr.eliminated.playerName,
+        roleId: !room.mysteryMode ? (eliminatedPlayer?.roleId ?? undefined) : undefined,
+      };
+    } else {
+      base.nightEliminated = null;
+    }
     base.nightSilenced = nr.silenced
       ? { playerName: nr.silenced.playerName }
       : null;
@@ -175,12 +190,30 @@ export function buildPlayerRoomState(
         }
       }
       base.dayVoteResults = counts;
+
+      if (!room.mysteryMode) {
+        const breakdown: VoteBreakdownEntry[] = [];
+        for (const [voterId, targetId] of Object.entries(vr.votes)) {
+          const voter = room.players.get(voterId);
+          const target = targetId === "abstain"
+            ? { name: "Abstain" }
+            : room.players.get(targetId);
+          if (voter && target) {
+            breakdown.push({ voterName: voter.name, targetName: target.name });
+          }
+        }
+        base.dayVoteBreakdown = breakdown;
+      }
     }
   }
 
   if (phase.type === "elimination") {
     base.round = phase.round;
     base.eliminationEvent = phase.event ?? null;
+    if (!room.mysteryMode && phase.event) {
+      const eliminatedPlayer = room.players.get(phase.event.playerId);
+      base.eliminationRoleId = eliminatedPlayer?.roleId ?? null;
+    }
   }
 
   if (phase.type === "end") {
@@ -204,6 +237,7 @@ export function buildSpectatorRoomState(room: Room): RoomPublicState {
     phase: room.phase.type,
     round: null,
     paused: room.paused,
+    mysteryMode: room.mysteryMode,
     players: getPlayerViews(room),
     spectators: getSpectatorViews(room),
   };
@@ -222,9 +256,15 @@ export function buildSpectatorRoomState(room: Room): RoomPublicState {
     base.round = phase.round;
     const nr = phase.nightResult;
     base.suspicionBoard = nr.suspicionBoard;
-    base.nightEliminated = nr.eliminated
-      ? { playerName: nr.eliminated.playerName }
-      : null;
+    if (nr.eliminated) {
+      const eliminatedPlayer = room.players.get(nr.eliminated.playerId);
+      base.nightEliminated = {
+        playerName: nr.eliminated.playerName,
+        roleId: !room.mysteryMode ? (eliminatedPlayer?.roleId ?? undefined) : undefined,
+      };
+    } else {
+      base.nightEliminated = null;
+    }
     base.nightSilenced = nr.silenced
       ? { playerName: nr.silenced.playerName }
       : null;
@@ -237,11 +277,42 @@ export function buildSpectatorRoomState(room: Room): RoomPublicState {
     const total = vr.eligibleVoters.length;
     base.dayVoteProgress = { submitted, total };
     base.dayVoteLabel = vr.label;
+
+    if (
+      vr.submitted.size === vr.eligibleVoters.length ||
+      vr.result !== null
+    ) {
+      const counts: Record<string, number> = {};
+      for (const [, targetId] of Object.entries(vr.votes)) {
+        if (targetId !== "abstain") {
+          counts[targetId] = (counts[targetId] ?? 0) + 1;
+        }
+      }
+      base.dayVoteResults = counts;
+
+      if (!room.mysteryMode) {
+        const breakdown: VoteBreakdownEntry[] = [];
+        for (const [voterId, targetId] of Object.entries(vr.votes)) {
+          const voter = room.players.get(voterId);
+          const target = targetId === "abstain"
+            ? { name: "Abstain" }
+            : room.players.get(targetId);
+          if (voter && target) {
+            breakdown.push({ voterName: voter.name, targetName: target.name });
+          }
+        }
+        base.dayVoteBreakdown = breakdown;
+      }
+    }
   }
 
   if (phase.type === "elimination") {
     base.round = phase.round;
     base.eliminationEvent = phase.event ?? null;
+    if (!room.mysteryMode && phase.event) {
+      const eliminatedPlayer = room.players.get(phase.event.playerId);
+      base.eliminationRoleId = eliminatedPlayer?.roleId ?? null;
+    }
   }
 
   if (phase.type === "end") {

@@ -22,10 +22,6 @@ export interface SuspicionEntry {
   count: number;
 }
 
-export interface NightEliminatedInfo {
-  playerName: string;
-}
-
 export interface NightSilencedInfo {
   playerName: string;
 }
@@ -44,12 +40,23 @@ export interface ChronicleEntry {
   dayElimination: string | null;
 }
 
+export interface NightEliminatedInfo {
+  playerName: string;
+  roleId?: RoleId;
+}
+
+export interface VoteBreakdownEntry {
+  voterName: string;
+  targetName: string;
+}
+
 export interface RoomPublicState {
   code: string;
   hostId: string;
   phase: PhaseType;
   round: number | null;
   paused: boolean;
+  mysteryMode: boolean;
   players: PlayerView[];
   spectators: SpectatorView[];
 
@@ -65,8 +72,10 @@ export interface RoomPublicState {
   dayVoteMyVote?: string | null;
   dayVoteProgress?: { submitted: number; total: number };
   dayVoteResults?: Record<string, number> | null;
+  dayVoteBreakdown?: VoteBreakdownEntry[] | null;
 
   eliminationEvent?: EliminationEvent | null;
+  eliminationRoleId?: RoleId | null;
 
   winner?: "civilian" | "mafia";
   endRoles?: Record<string, RoleId>;

@@ -103,4 +103,5 @@ export interface Room {
   pausedPhase: GamePhase | null;
   pendingTransition: PendingTransition | null;
   createdAt: number;
+  mysteryMode: boolean;
 }
