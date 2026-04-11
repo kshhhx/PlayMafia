@@ -436,6 +436,112 @@
   background: hsl(22 18% 13% / 0.9);
 }
 
+/* Action button (emoji accordion) */
+.action-btn {
+  display: flex;
+  align-items: center;
+  gap: 0.875rem;
+  padding: 0.85rem 1rem;
+  border-radius: 0.25rem;
+  text-align: left;
+  transition: background 0.15s, border-color 0.15s, box-shadow 0.15s;
+}
+.action-btn:hover:not(:disabled) {
+  background: hsl(22 18% 11%) !important;
+}
+.action-btn-emoji {
+  font-size: 1.75rem;
+  line-height: 1;
+  flex-shrink: 0;
+}
+.action-btn-content {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+  min-width: 0;
+}
+.action-btn-label {
+  font-family: 'Playfair Display', Georgia, serif;
+  font-weight: 700;
+  font-size: 1rem;
+  letter-spacing: 0.04em;
+  transition: color 0.15s;
+}
+.action-btn-selected {
+  font-family: 'Special Elite', monospace;
+  font-size: 0.72rem;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.action-btn-hint {
+  font-family: 'Crimson Text', Georgia, serif;
+  font-size: 0.85rem;
+  color: hsl(35 15% 38%);
+  font-style: italic;
+}
+.action-btn-chevron {
+  font-size: 0.55rem;
+  flex-shrink: 0;
+  transition: color 0.15s;
+}
+
+/* Centered modal overlay for action player picker */
+.action-modal-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  background: rgba(0, 0, 0, 0.6);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 1.5rem;
+}
+.action-modal {
+  position: relative;
+  width: 100%;
+  max-width: 360px;
+  background: hsl(22 18% 9%);
+  border: 1px solid;
+  border-radius: 0.25rem;
+  padding: 1rem;
+  box-sizing: border-box;
+}
+.action-modal-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 0.75rem;
+}
+.action-modal-title {
+  font-family: 'Playfair Display', Georgia, serif;
+  font-weight: 700;
+  font-size: 1rem;
+  letter-spacing: 0.04em;
+}
+.action-modal-close {
+  background: transparent;
+  border: 1px solid hsl(35 25% 20%);
+  color: hsl(35 15% 50%);
+  font-size: 0.85rem;
+  width: 1.75rem;
+  height: 1.75rem;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  border-radius: 0.2rem;
+  transition: color 0.15s, border-color 0.15s;
+  flex-shrink: 0;
+}
+.action-modal-close:hover {
+  color: hsl(40 30% 80%);
+  border-color: hsl(35 25% 35%);
+}
+
 /* Scrollbar styling */
 ::-webkit-scrollbar {
   width: 4px;
