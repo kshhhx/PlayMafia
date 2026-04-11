@@ -1,11 +1,12 @@
 import { useState, useEffect } from "react";
 import { useLocation } from "wouter";
+import { HowToPlay } from "@/components/HowToPlay";
 
 const KICKED_MESSAGE_KEY = "mafia_kicked_message";
 
 export function Home() {
   const [, navigate] = useLocation();
-  const [showRules, setShowRules] = useState(false);
+  const [showHowToPlay, setShowHowToPlay] = useState(false);
   const [kickedMessage, setKickedMessage] = useState<string | null>(null);
 
   useEffect(() => {
@@ -15,10 +16,6 @@ export function Home() {
       setKickedMessage(msg);
     }
   }, []);
-
-  if (showRules) {
-    return <HowToPlay onBack={() => setShowRules(false)} />;
-  }
 
   return (
     <div className="min-h-screen phase-night flex flex-col items-center justify-center p-6 relative overflow-hidden">
@@ -82,7 +79,7 @@ export function Home() {
         {/* How to play */}
         <button
           className="text-[hsl(35_15%_45%)] hover:text-[hsl(43_74%_49%)] transition-colors text-sm noir-type tracking-wide"
-          onClick={() => setShowRules(true)}
+          onClick={() => setShowHowToPlay(true)}
         >
           How to Play
         </button>
@@ -94,116 +91,11 @@ export function Home() {
           &bull; &bull; &bull;
         </div>
       </div>
-    </div>
-  );
-}
 
-function HowToPlay({ onBack }: { onBack: () => void }) {
-  return (
-    <div className="min-h-screen bg-background flex flex-col">
-      <div className="max-w-2xl mx-auto w-full px-6 py-10 flex-1">
-        <button
-          className="btn-ghost text-sm mb-8"
-          onClick={onBack}
-        >
-          &larr; Back
-        </button>
-
-        <div className="space-y-8">
-          <div className="text-center space-y-2">
-            <div className="noir-type text-xs tracking-widest text-[hsl(43_74%_49%/0.6)] uppercase">
-              The Rules
-            </div>
-            <h1 className="noir-headline text-4xl gold-text">How to Play</h1>
-          </div>
-
-          <div className="space-y-6 text-[hsl(40_30%_75%)]" style={{ lineHeight: 1.7 }}>
-            <section className="space-y-2">
-              <h2 className="noir-headline text-xl gold-text">The Setup</h2>
-              <p>
-                6 to 12 players gather. Each receives a secret role. The town harbors
-                criminals — it's up to the civilians to root them out before the Mafia
-                takes control.
-              </p>
-            </section>
-
-            <section className="space-y-2">
-              <h2 className="noir-headline text-xl gold-text">The Roles</h2>
-              <div className="space-y-3">
-                <div className="noir-card p-3 space-y-1">
-                  <div className="font-bold text-[hsl(200_50%_60%)]">Bystander</div>
-                  <p className="text-sm text-[hsl(35_15%_55%)]">
-                    Civilian. Each night, cast a suspicion vote — it counts as a social
-                    signal only, with no gameplay effect. Use it to broadcast your reads
-                    before the day vote.
-                  </p>
-                </div>
-                <div className="noir-card p-3 space-y-1">
-                  <div className="font-bold text-[hsl(200_50%_60%)]">Detective</div>
-                  <p className="text-sm text-[hsl(35_15%_55%)]">
-                    Civilian. Each night, investigate one player. You learn whether they
-                    are Mafia or not — but your identity stays secret.
-                  </p>
-                </div>
-                <div className="noir-card p-3 space-y-1">
-                  <div className="font-bold text-[hsl(200_50%_60%)]">Nurse</div>
-                  <p className="text-sm text-[hsl(35_15%_55%)]">
-                    Civilian. Each night, choose one player to protect. If the Mafia
-                    targets that player, the kill is blocked.
-                  </p>
-                </div>
-                <div className="noir-card p-3 space-y-1">
-                  <div className="font-bold text-[hsl(0_65%_60%)]">Thug</div>
-                  <p className="text-sm text-[hsl(35_15%_55%)]">
-                    Mafia. Each night, vote with your fellow Mafia on who to eliminate.
-                    The majority rules.
-                  </p>
-                </div>
-                <div className="noir-card p-3 space-y-1">
-                  <div className="font-bold text-[hsl(0_65%_60%)]">Godfather</div>
-                  <p className="text-sm text-[hsl(35_15%_55%)]">
-                    Mafia leader. Votes on the kill like the Thug, and can silence one
-                    player per night — preventing them from voting the next day. The
-                    Detective sees you as "not Mafia."
-                  </p>
-                </div>
-              </div>
-            </section>
-
-            <section className="space-y-2">
-              <h2 className="noir-headline text-xl gold-text">The Night</h2>
-              <p>
-                Everyone stays alert. Each player privately inputs their night action
-                through the app at the same time — no eye-closing, no waiting your turn.
-                Once every player has submitted, the server resolves all actions in order
-                and the night result is revealed to the group.
-              </p>
-            </section>
-
-            <section className="space-y-2">
-              <h2 className="noir-headline text-xl gold-text">The Day</h2>
-              <p>
-                The town discusses who among them is Mafia. The suspicion board shows
-                last night's social reads. When ready, the host opens the vote. Players
-                vote to eliminate one suspect — or abstain. A tie triggers a re-vote
-                among only the tied players. A second tie means no elimination.
-              </p>
-            </section>
-
-            <section className="space-y-2">
-              <h2 className="noir-headline text-xl gold-text">Winning</h2>
-              <p>
-                <span className="text-[hsl(200_50%_60%)]">Civilians win</span> when all
-                Mafia are eliminated.
-              </p>
-              <p>
-                <span className="text-[hsl(0_65%_60%)]">Mafia wins</span> when the
-                number of living Mafia equals or exceeds the number of living civilians.
-              </p>
-            </section>
-          </div>
-        </div>
-      </div>
+      {/* How to Play modal */}
+      {showHowToPlay && (
+        <HowToPlay onClose={() => setShowHowToPlay(false)} />
+      )}
     </div>
   );
 }

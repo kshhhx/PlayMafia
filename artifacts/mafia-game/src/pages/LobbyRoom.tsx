@@ -2,12 +2,14 @@ import { useEffect, useState } from "react";
 import { useLocation } from "wouter";
 import { useGame } from "@/contexts/GameContext";
 import { QrModal } from "@/components/QrModal";
+import { HowToPlay } from "@/components/HowToPlay";
 
 export function LobbyRoom() {
   const [, navigate] = useLocation();
   const { roomState, playerId, startGame, leaveRoom, kickPlayer, error, clearError, isSpectator, setMysteryMode } = useGame();
   const [copied, setCopied] = useState(false);
   const [showQr, setShowQr] = useState(false);
+  const [showHowToPlay, setShowHowToPlay] = useState(false);
 
   useEffect(() => {
     if (!roomState) {
@@ -240,6 +242,13 @@ export function LobbyRoom() {
           </p>
         )}
 
+        <button
+          className="text-[hsl(35_15%_40%)] hover:text-[hsl(43_74%_49%)] transition-colors text-sm noir-type tracking-wide w-full text-center py-1"
+          onClick={() => setShowHowToPlay(true)}
+        >
+          How to Play
+        </button>
+
         <button className="btn-ghost w-full text-sm" onClick={handleLeave}>
           Leave Room
         </button>
@@ -252,6 +261,11 @@ export function LobbyRoom() {
           url={joinUrl}
           onClose={() => setShowQr(false)}
         />
+      )}
+
+      {/* How to Play modal */}
+      {showHowToPlay && (
+        <HowToPlay onClose={() => setShowHowToPlay(false)} />
       )}
     </div>
   );
