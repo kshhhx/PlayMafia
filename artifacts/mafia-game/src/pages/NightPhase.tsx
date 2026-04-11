@@ -43,17 +43,24 @@ export function NightPhase() {
   const roleId = myRole.roleId;
   const isMafia = myRole.faction === "mafia";
 
-  const alivePlayers = roomState.players.filter((p) => p.isAlive && p.id !== playerId);
-  const allAlivePlayers = roomState.players.filter((p) => p.isAlive);
+  const alivePlayers = roomState.players.filter((p) => p.isAlive);
+  const aliveOthers = alivePlayers.filter((p) => p.id !== playerId);
   const mafiaTeammateIds = new Set((myRole.mafiaTeammates ?? []).map((m) => m.id));
-  const mafiaKillTargets = allAlivePlayers.filter((p) => !mafiaTeammateIds.has(p.id) && p.id !== playerId);
+  const mafiaKillTargets = alivePlayers;
 
   const progress = roomState.nightProgress;
   const mafiaVotes = roomState.mafiaKillVotes ?? {};
 
   function getKillVoteBorderStyle(targetId: string): React.CSSProperties {
-    if (submitted || !mafiaKillVote) return {};
+    const isTeammate = mafiaTeammateIds.has(targetId);
     const count = Object.values(mafiaVotes).filter((v) => v === targetId).length;
+
+    if (isTeammate && count === 0) {
+      return {
+        outline: "1px solid hsl(43 74% 49% / 0.5)",
+        boxShadow: "0 0 6px hsl(43 74% 49% / 0.25)",
+      };
+    }
     if (count === 0) return {};
     const thickness = count === 1 ? "1px" : count === 2 ? "3px" : "5px";
     return {
@@ -198,7 +205,9 @@ export function NightPhase() {
   const roleActionPlayerName = roleAction
     ? alivePlayers.find((p) => p.id === roleAction)?.name ?? null
     : null;
-  const killVotePlayerName = mafiaKillVote
+  const killVotePlayerName = mafiaKillVote === "abstain"
+    ? "Abstain"
+    : mafiaKillVote
     ? mafiaKillTargets.find((p) => p.id === mafiaKillVote)?.name ?? null
     : null;
 
@@ -208,7 +217,7 @@ export function NightPhase() {
         Perform all actions in secrecy — do not reveal your choices.
       </p>
 
-      {/* Suspicion vote */}
+      {/* Suspicion vote — includes self, no abstain in night phase */}
       <ActionButton
         emoji="🤔"
         label="Suspicion Vote"
@@ -217,7 +226,7 @@ export function NightPhase() {
         isOpen={openPopup === "suspicion"}
         onToggle={() => handleOpenPopup("suspicion")}
         onClose={handleClosePopup}
-        disabled={submitted}
+        disabled={false}
       >
         <PlayerPickerList
           players={alivePlayers}
@@ -226,11 +235,11 @@ export function NightPhase() {
             setSuspicionVote(id);
             handleClosePopup();
           }}
-          disabled={submitted}
+          disabled={false}
         />
       </ActionButton>
 
-      {/* Detective: investigate */}
+      {/* Detective: investigate — excludes self */}
       {roleId === "detective" && (
         <ActionButton
           emoji="🔍"
@@ -240,21 +249,21 @@ export function NightPhase() {
           isOpen={openPopup === "investigate"}
           onToggle={() => handleOpenPopup("investigate")}
           onClose={handleClosePopup}
-          disabled={submitted}
+          disabled={false}
         >
           <PlayerPickerList
-            players={alivePlayers}
+            players={aliveOthers}
             selected={roleAction}
             onSelect={(id) => {
               setRoleAction(id);
               handleClosePopup();
             }}
-            disabled={submitted}
+            disabled={false}
           />
         </ActionButton>
       )}
 
-      {/* Nurse: protect */}
+      {/* Nurse: protect — excludes self */}
       {roleId === "nurse" && (
         <ActionButton
           emoji="🩺"
@@ -264,21 +273,21 @@ export function NightPhase() {
           isOpen={openPopup === "protect"}
           onToggle={() => handleOpenPopup("protect")}
           onClose={handleClosePopup}
-          disabled={submitted}
+          disabled={false}
         >
           <PlayerPickerList
-            players={alivePlayers}
+            players={aliveOthers}
             selected={roleAction}
             onSelect={(id) => {
               setRoleAction(id);
               handleClosePopup();
             }}
-            disabled={submitted}
+            disabled={false}
           />
         </ActionButton>
       )}
 
-      {/* Mafia kill vote */}
+      {/* Mafia kill vote — includes self + teammates (friendly fire); abstain stays available */}
       {(roleId === "thug" || roleId === "godfather") && (
         <ActionButton
           emoji="🔫"
@@ -288,7 +297,7 @@ export function NightPhase() {
           isOpen={openPopup === "kill"}
           onToggle={() => handleOpenPopup("kill")}
           onClose={handleClosePopup}
-          disabled={submitted}
+          disabled={false}
         >
           <PlayerPickerList
             players={mafiaKillTargets}
@@ -297,13 +306,22 @@ export function NightPhase() {
               setMafiaKillVote(id);
               handleClosePopup();
             }}
-            disabled={submitted}
+            disabled={false}
             getBorderStyle={getKillVoteBorderStyle}
+            getLabel={(p) => mafiaTeammateIds.has(p.id) ? "(crew)" : null}
           />
+          <div className="mt-1.5">
+            <button
+              className={`vote-btn w-full ${mafiaKillVote === "abstain" ? "vote-selected" : ""}`}
+              onClick={() => { setMafiaKillVote("abstain"); handleClosePopup(); }}
+            >
+              Abstain
+            </button>
+          </div>
         </ActionButton>
       )}
 
-      {/* Godfather: silence */}
+      {/* Godfather: silence — excludes self, no abstain in night phase */}
       {roleId === "godfather" && (
         <ActionButton
           emoji="🤐"
@@ -313,32 +331,30 @@ export function NightPhase() {
           isOpen={openPopup === "silence"}
           onToggle={() => handleOpenPopup("silence")}
           onClose={handleClosePopup}
-          disabled={submitted}
+          disabled={false}
         >
           <PlayerPickerList
-            players={alivePlayers}
+            players={aliveOthers}
             selected={roleAction}
             onSelect={(id) => {
               setRoleAction(id);
               handleClosePopup();
             }}
-            disabled={submitted}
+            disabled={false}
           />
         </ActionButton>
       )}
 
-      {!submitted && (
-        <button
-          className="btn-gold w-full py-3 mt-2"
-          onClick={handleSubmit}
-        >
-          Submit Night Actions
-        </button>
-      )}
+      <button
+        className="btn-gold w-full py-3 mt-2"
+        onClick={handleSubmit}
+      >
+        {submitted ? "Update Night Actions" : "Submit Night Actions"}
+      </button>
 
       {submitted && (
         <p className="text-center text-[hsl(35_15%_45%)] text-sm">
-          Submitted — waiting for others to finish.
+          Actions submitted — you may still change your selections.
         </p>
       )}
     </div>
@@ -349,7 +365,6 @@ export function NightPhase() {
   return (
     <GameTabs
       defaultTab="actions"
-      forceTab={submitted ? "announcements" : undefined}
       header={header}
       announcements={announcementsContent}
       actions={actionsContent}
@@ -455,29 +470,37 @@ function PlayerPickerList({
   onSelect,
   disabled,
   getBorderStyle,
+  getLabel,
 }: {
   players: PlayerView[];
   selected: string | null;
   onSelect: (id: string) => void;
   disabled?: boolean;
   getBorderStyle?: (id: string) => React.CSSProperties;
+  getLabel?: (p: PlayerView) => string | null;
 }) {
   return (
     <div className="space-y-1.5 max-h-60 overflow-y-auto">
-      {players.map((p) => (
-        <button
-          key={p.id}
-          className={`vote-btn ${selected === p.id ? "vote-selected" : ""}`}
-          style={getBorderStyle ? getBorderStyle(p.id) : undefined}
-          onClick={() => onSelect(p.id)}
-          disabled={disabled}
-        >
-          <span className="flex items-center justify-between w-full">
-            <span>{p.name}</span>
-            {selected === p.id && <span className="text-xs gold-text">Selected</span>}
-          </span>
-        </button>
-      ))}
+      {players.map((p) => {
+        const extraLabel = getLabel ? getLabel(p) : null;
+        return (
+          <button
+            key={p.id}
+            className={`vote-btn ${selected === p.id ? "vote-selected" : ""}`}
+            style={getBorderStyle ? getBorderStyle(p.id) : undefined}
+            onClick={() => onSelect(p.id)}
+            disabled={disabled}
+          >
+            <span className="flex items-center justify-between w-full">
+              <span>
+                {p.name}
+                {extraLabel && <span className="ml-2 text-xs gold-text">{extraLabel}</span>}
+              </span>
+              {selected === p.id && <span className="text-xs gold-text">Selected</span>}
+            </span>
+          </button>
+        );
+      })}
     </div>
   );
 }

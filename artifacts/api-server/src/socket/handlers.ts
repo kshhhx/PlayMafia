@@ -672,7 +672,7 @@ export function registerHandlers(io: Server, socket: Socket): void {
         if (!pending || pending.type !== "to-night") return;
         currentRoom.pendingTransition = null;
         startNightPhase(io, currentRoom, 1);
-      }, 8000);
+      }, 5000);
     } catch (err) {
       logger.error({ err }, "game:start error");
       sendError(socket, "Failed to start game");
@@ -764,9 +764,7 @@ export function registerHandlers(io: Server, socket: Socket): void {
         }
 
         if (data.mafiaKillVote !== undefined && role?.hasMafiaKillVote) {
-          const validKillTargets = getAlivePlayers(room)
-            .filter((p) => p.roleId && getRole(p.roleId).faction === "civilian")
-            .map((p) => p.id);
+          const validKillTargets = getAlivePlayers(room).map((p) => p.id);
 
           if (
             data.mafiaKillVote !== "abstain" &&
@@ -788,16 +786,21 @@ export function registerHandlers(io: Server, socket: Socket): void {
           }
         }
 
+        const alreadySubmittedNight = actions.submitted.has(player.id);
         actions.submitted.add(player.id);
 
         const alive = getAlivePlayers(room);
         const submitted = actions.submitted.size;
         const total = alive.length;
 
-        io.to(room.code).emit(SERVER_EVENTS.NIGHT_PROGRESS, {
-          submitted,
-          total,
-        });
+        if (!alreadySubmittedNight) {
+          io.to(room.code).emit(SERVER_EVENTS.NIGHT_PROGRESS, {
+            submitted,
+            total,
+          });
+        }
+
+        broadcastRoomState(io, room);
 
         if (callback) callback({ ok: true });
 
@@ -910,13 +913,6 @@ export function registerHandlers(io: Server, socket: Socket): void {
           return;
         }
 
-        if (voteRound.submitted.has(player.id)) {
-          const msg = "You already voted";
-          sendError(socket, msg);
-          if (callback) callback({ ok: false, error: msg });
-          return;
-        }
-
         if (
           data.vote !== "abstain" &&
           !voteRound.eligibleTargets.includes(data.vote)
@@ -927,16 +923,21 @@ export function registerHandlers(io: Server, socket: Socket): void {
           return;
         }
 
+        const alreadySubmitted = voteRound.submitted.has(player.id);
         voteRound.votes[player.id] = data.vote;
         voteRound.submitted.add(player.id);
 
         const submitted = voteRound.submitted.size;
         const total = voteRound.eligibleVoters.length;
 
-        io.to(room.code).emit(SERVER_EVENTS.DAY_VOTE_PROGRESS, {
-          submitted,
-          total,
-        });
+        if (!alreadySubmitted) {
+          io.to(room.code).emit(SERVER_EVENTS.DAY_VOTE_PROGRESS, {
+            submitted,
+            total,
+          });
+        }
+
+        broadcastRoomState(io, room);
 
         if (callback) callback({ ok: true });
 
@@ -1089,24 +1090,6 @@ export function registerHandlers(io: Server, socket: Socket): void {
       );
 
       broadcastRoomState(io, room);
-
-      if (
-        room.phase.type !== "lobby" &&
-        room.phase.type !== "end" &&
-        !room.paused
-      ) {
-        const aliveDisconnected = getAlivePlayers(room).some(
-          (p) => !p.isConnected
-        );
-        if (aliveDisconnected) {
-          room.paused = true;
-          room.pausedPhase = room.phase;
-          io.to(room.code).emit(SERVER_EVENTS.GAME_PAUSED, {
-            reason: `${player.name} disconnected`,
-          });
-          broadcastRoomState(io, room);
-        }
-      }
     } catch (err) {
       logger.error({ err }, "disconnect error");
     }

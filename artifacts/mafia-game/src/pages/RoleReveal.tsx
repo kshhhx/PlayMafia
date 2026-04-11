@@ -4,7 +4,7 @@ import { RoleCard } from "@/components/RoleCard";
 
 export function RoleReveal() {
   const { myRole } = useGame();
-  const [secondsLeft, setSecondsLeft] = useState(8);
+  const [secondsLeft, setSecondsLeft] = useState(5);
   const [revealed, setRevealed] = useState(false);
 
   useEffect(() => {
@@ -55,7 +55,7 @@ export function RoleReveal() {
           <div className="progress-track">
             <div
               className="progress-fill"
-              style={{ width: `${((8 - secondsLeft) / 8) * 100}%` }}
+              style={{ width: `${((5 - secondsLeft) / 5) * 100}%` }}
             />
           </div>
           <p className="text-[hsl(35_15%_35%)] text-xs">

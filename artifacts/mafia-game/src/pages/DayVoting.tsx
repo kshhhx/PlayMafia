@@ -31,6 +31,7 @@ export function DayVoting() {
 
   const hasVoted = submitted || serverVote !== null;
   const currentVote = localVote ?? serverVote ?? null;
+  const pendingChange = localVote !== null && localVote !== serverVote;
 
   const targetPlayers = eligibleTargets
     .map((id) => roomState.players.find((p) => p.id === id))
@@ -158,8 +159,7 @@ export function DayVoting() {
               <button
                 key={p.id}
                 className={`vote-btn ${currentVote === p.id ? "vote-selected" : ""}`}
-                onClick={() => !hasVoted && setLocalVote(p.id)}
-                disabled={hasVoted}
+                onClick={() => setLocalVote(p.id)}
               >
                 <span className="flex items-center justify-between w-full">
                   <span>{p.name}</span>
@@ -171,27 +171,24 @@ export function DayVoting() {
             {!revoteNotice && (
               <button
                 className={`vote-btn ${currentVote === "abstain" ? "vote-selected" : ""}`}
-                onClick={() => !hasVoted && setLocalVote("abstain")}
-                disabled={hasVoted}
+                onClick={() => setLocalVote("abstain")}
               >
                 Abstain
               </button>
             )}
           </div>
 
-          {!hasVoted && (
-            <button
-              className="btn-gold w-full py-3"
-              onClick={handleVote}
-              disabled={!currentVote}
-            >
-              Submit Vote
-            </button>
-          )}
+          <button
+            className="btn-gold w-full py-3"
+            onClick={handleVote}
+            disabled={!currentVote}
+          >
+            {hasVoted ? (pendingChange ? "Update Vote" : "Vote Submitted ✓") : "Submit Vote"}
+          </button>
 
-          {hasVoted && (
+          {hasVoted && !pendingChange && (
             <div className="text-center text-sm text-[hsl(35_15%_45%)]">
-              Vote cast — awaiting others...
+              Vote cast — you may change it until all votes are in.
             </div>
           )}
         </div>

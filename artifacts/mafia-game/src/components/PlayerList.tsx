@@ -29,6 +29,11 @@ export function PlayerList({ players, playerId }: PlayerListProps) {
                   className="w-1.5 h-1.5 flex-shrink-0 rounded-full"
                   style={{ background: p.isAlive ? "hsl(120 40% 45%)" : "hsl(0 0% 25%)" }}
                 />
+                <div
+                  className="w-1.5 h-1.5 flex-shrink-0 rounded-full"
+                  style={{ background: p.isConnected ? "hsl(120 60% 45%)" : "hsl(0 65% 45%)" }}
+                  title={p.isConnected ? "Connected" : "Disconnected"}
+                />
                 <span
                   className={`text-base truncate ${
                     !p.isAlive
