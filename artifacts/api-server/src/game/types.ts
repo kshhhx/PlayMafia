@@ -58,10 +58,16 @@ export interface SilenceEvent {
   round: number;
 }
 
+export interface VoteBreakdown {
+  voterName: string;
+  targetName: string;
+}
+
 export interface NightResult {
   eliminated: EliminationEvent | null;
   silenced: SilenceEvent | null;
   suspicionBoard: Array<{ playerId: string; playerName: string; count: number }>;
+  suspicionVoteBreakdown: VoteBreakdown[];
 }
 
 export interface GameRound {

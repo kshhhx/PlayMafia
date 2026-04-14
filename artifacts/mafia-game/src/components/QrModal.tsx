@@ -1,4 +1,4 @@
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { QRCodeSVG } from "qrcode.react";
 
 interface QrModalProps {
@@ -8,6 +8,8 @@ interface QrModalProps {
 }
 
 export function QrModal({ code, url, onClose }: QrModalProps) {
+  const [copied, setCopied] = useState(false);
+
   useEffect(() => {
     function handleKey(e: KeyboardEvent) {
       if (e.key === "Escape") onClose();
@@ -15,6 +17,25 @@ export function QrModal({ code, url, onClose }: QrModalProps) {
     document.addEventListener("keydown", handleKey);
     return () => document.removeEventListener("keydown", handleKey);
   }, [onClose]);
+
+  function handleShare() {
+    if (navigator.share) {
+      navigator.share({ url }).catch((err: unknown) => {
+        const isAbort = err instanceof Error && err.name === "AbortError";
+        if (!isAbort) {
+          navigator.clipboard.writeText(url).then(() => {
+            setCopied(true);
+            setTimeout(() => setCopied(false), 2000);
+          }).catch(() => {});
+        }
+      });
+    } else {
+      navigator.clipboard.writeText(url).then(() => {
+        setCopied(true);
+        setTimeout(() => setCopied(false), 2000);
+      }).catch(() => {});
+    }
+  }
 
   return (
     <div
@@ -62,6 +83,10 @@ export function QrModal({ code, url, onClose }: QrModalProps) {
         <p className="text-[hsl(35_15%_40%)] text-xs">
           Point a camera at the code to open the game directly
         </p>
+
+        <button className="btn-gold w-full text-sm" onClick={handleShare}>
+          {copied ? "Link Copied!" : "Share Link"}
+        </button>
 
         <button className="btn-ghost w-full text-sm" onClick={onClose}>
           Close

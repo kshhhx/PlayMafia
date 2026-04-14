@@ -21,6 +21,8 @@ export function DayPhase() {
     ? detectiveResults[detectiveResults.length - 1]
     : null;
 
+  const showNightSil = nightSil && nightSil.playerName !== nightElim?.playerName;
+
   const header = (
     <>
       <div className="text-[hsl(43_74%_49%/0.6)] text-xs noir-type uppercase tracking-widest">
@@ -61,11 +63,11 @@ export function DayPhase() {
           </div>
         )}
 
-        {nightSil && (
+        {showNightSil && (
           <div className="flex items-center gap-2">
             <div className="w-2 h-2 rounded-full bg-[hsl(43_74%_45%)]" />
             <span className="text-[hsl(40_30%_70%)]">
-              <span className="font-bold gold-text">{nightSil.playerName}</span> was silenced and cannot vote today.
+              <span className="font-bold gold-text">{nightSil!.playerName}</span> was silenced and cannot vote today.
             </span>
           </div>
         )}
@@ -124,6 +126,41 @@ export function DayPhase() {
                   </div>
                 </div>
               ))}
+          </div>
+        </div>
+      )}
+
+      {/* Previous vote breakdowns (mystery mode off only) */}
+      {!roomState.mysteryMode && roomState.prevSuspicionVoteBreakdown && roomState.prevSuspicionVoteBreakdown.length > 0 && (
+        <div className="noir-card p-4 space-y-3">
+          <div className="noir-type text-xs text-[hsl(35_15%_45%)] uppercase tracking-widest">
+            Last Night Suspicion Votes
+          </div>
+          <div className="space-y-1">
+            {roomState.prevSuspicionVoteBreakdown.map((entry, i) => (
+              <div key={i} className="flex items-center gap-2 text-sm text-[hsl(40_30%_65%)]">
+                <span className="font-medium text-[hsl(40_30%_75%)]">{entry.voterName}</span>
+                <span className="text-[hsl(35_15%_40%)]">→</span>
+                <span>{entry.targetName}</span>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {!roomState.mysteryMode && roomState.prevDayVoteBreakdown && roomState.prevDayVoteBreakdown.length > 0 && (
+        <div className="noir-card p-4 space-y-3">
+          <div className="noir-type text-xs text-[hsl(35_15%_45%)] uppercase tracking-widest">
+            Previous Elimination Votes
+          </div>
+          <div className="space-y-1">
+            {roomState.prevDayVoteBreakdown.map((entry, i) => (
+              <div key={i} className="flex items-center gap-2 text-sm text-[hsl(40_30%_65%)]">
+                <span className="font-medium text-[hsl(40_30%_75%)]">{entry.voterName}</span>
+                <span className="text-[hsl(35_15%_40%)]">→</span>
+                <span>{entry.targetName}</span>
+              </div>
+            ))}
           </div>
         </div>
       )}

@@ -8,6 +8,13 @@ interface PlayerListProps {
   playerId: string | null;
 }
 
+function getActionEmoji(p: PlayerView): string | null {
+  if (!p.isAlive) return "☠️";
+  if (p.hasCompletedAction === true) return "✔️";
+  if (p.hasCompletedAction === false) return "⏳";
+  return null;
+}
+
 export function PlayerList({ players, playerId }: PlayerListProps) {
   const { myRole } = useGame();
   const [showRoleOverlay, setShowRoleOverlay] = useState(false);
@@ -17,6 +24,7 @@ export function PlayerList({ players, playerId }: PlayerListProps) {
       <div className="space-y-2">
         {players.map((p) => {
           const isMe = p.id === playerId;
+          const actionEmoji = getActionEmoji(p);
           return (
             <div
               key={p.id}
@@ -25,10 +33,13 @@ export function PlayerList({ players, playerId }: PlayerListProps) {
               title={isMe && myRole ? "Tap to view your role" : undefined}
             >
               <div className="flex items-center gap-2 min-w-0">
-                <div
-                  className="w-1.5 h-1.5 flex-shrink-0 rounded-full"
-                  style={{ background: p.isAlive ? "hsl(120 40% 45%)" : "hsl(0 0% 25%)" }}
-                />
+                {actionEmoji !== null ? (
+                  <span className="text-sm flex-shrink-0 w-4 text-center leading-none">
+                    {actionEmoji}
+                  </span>
+                ) : (
+                  <span className="flex-shrink-0 w-4" />
+                )}
                 <div
                   className="w-1.5 h-1.5 flex-shrink-0 rounded-full"
                   style={{ background: p.isConnected ? "hsl(120 60% 45%)" : "hsl(0 65% 45%)" }}

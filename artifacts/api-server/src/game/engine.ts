@@ -3,6 +3,7 @@ import type {
   Player,
   NightActions,
   NightResult,
+  VoteBreakdown,
   DayVoteRound,
   EliminationEvent,
   Faction,
@@ -86,6 +87,16 @@ export function resolveNightActions(
 
   suspicionBoard.sort((a, b) => b.count - a.count);
 
+  const suspicionVoteBreakdown: VoteBreakdown[] = [];
+  for (const [voterId, targetId] of Object.entries(actions.suspicionVotes)) {
+    if (targetId === "abstain") continue;
+    const voter = room.players.get(voterId);
+    const target = room.players.get(targetId);
+    if (voter && target) {
+      suspicionVoteBreakdown.push({ voterName: voter.name, targetName: target.name });
+    }
+  }
+
   const killVotes = actions.mafiaKillVotes;
   const killCounts = new Map<string, number>();
 
@@ -144,7 +155,7 @@ export function resolveNightActions(
     }
   }
 
-  return { eliminated, silenced, suspicionBoard };
+  return { eliminated, silenced, suspicionBoard, suspicionVoteBreakdown };
 }
 
 export function buildNightActions(_round: number): NightActions {

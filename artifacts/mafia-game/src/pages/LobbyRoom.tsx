@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useLocation } from "wouter";
 import { useGame } from "@/contexts/GameContext";
 import { QrModal } from "@/components/QrModal";
@@ -10,12 +10,22 @@ export function LobbyRoom() {
   const [copied, setCopied] = useState(false);
   const [showQr, setShowQr] = useState(false);
   const [showHowToPlay, setShowHowToPlay] = useState(false);
+  const hasAutoShownHowToPlay = useRef(false);
 
   useEffect(() => {
     if (!roomState) {
       navigate("/");
     }
   }, [roomState, navigate]);
+
+  useEffect(() => {
+    if (!roomState || hasAutoShownHowToPlay.current) return;
+    const isHostNow = roomState.hostId === playerId;
+    if (!isHostNow) {
+      hasAutoShownHowToPlay.current = true;
+      setShowHowToPlay(true);
+    }
+  }, [roomState, playerId]);
 
   if (!roomState) return null;
 

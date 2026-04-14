@@ -9,6 +9,7 @@ export interface PlayerView {
   isSilenced: boolean;
   isConnected: boolean;
   isHost: boolean;
+  hasCompletedAction?: boolean | null;
 }
 
 export interface SpectatorView {
@@ -80,6 +81,9 @@ export interface RoomPublicState {
   winner?: "civilian" | "mafia";
   endRoles?: Record<string, RoleId>;
   gameHistory?: ChronicleEntry[];
+
+  prevSuspicionVoteBreakdown?: VoteBreakdownEntry[];
+  prevDayVoteBreakdown?: VoteBreakdownEntry[];
 }
 
 export interface RoleRevealInfo {

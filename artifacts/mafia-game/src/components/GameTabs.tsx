@@ -1,4 +1,5 @@
 import { useState, type ReactNode } from "react";
+import { HowToPlay } from "@/components/HowToPlay";
 
 type TabId = "announcements" | "actions" | "identity";
 
@@ -28,6 +29,7 @@ export function GameTabs({
   forceTab,
 }: GameTabsProps) {
   const [activeTab, setActiveTab] = useState<TabId>(defaultTab);
+  const [showHowToPlay, setShowHowToPlay] = useState(false);
 
   const displayTab = forceTab ?? activeTab;
 
@@ -42,7 +44,7 @@ export function GameTabs({
 
       {/* Tab strip */}
       <div className="sticky top-0 z-20 game-tabs-strip px-4 pt-2">
-        <div className="max-w-md mx-auto flex gap-1">
+        <div className="max-w-md mx-auto flex gap-1 items-center">
           {(["announcements", "actions", "identity"] as TabId[]).map((tab) => (
             <button
               key={tab}
@@ -52,6 +54,14 @@ export function GameTabs({
               {TAB_LABELS[tab]}
             </button>
           ))}
+          <button
+            className="flex-shrink-0 ml-auto text-[hsl(35_15%_40%)] hover:text-[hsl(43_74%_49%)] transition-colors text-xs noir-type tracking-wide px-2 py-1"
+            onClick={() => setShowHowToPlay(true)}
+            title="How to Play"
+            aria-label="How to Play"
+          >
+            ?
+          </button>
         </div>
       </div>
 
@@ -70,6 +80,10 @@ export function GameTabs({
           )}
         </div>
       </div>
+
+      {showHowToPlay && (
+        <HowToPlay onClose={() => setShowHowToPlay(false)} />
+      )}
     </div>
   );
 }

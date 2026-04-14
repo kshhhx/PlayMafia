@@ -9,6 +9,7 @@ export interface PlayerView {
   isSilenced: boolean;
   isConnected: boolean;
   isHost: boolean;
+  hasCompletedAction: boolean | null;
 }
 
 export interface SpectatorView {
@@ -72,9 +73,14 @@ export interface RoomPublicState {
   winner?: string | null;
   endRoles?: Record<string, RoleId>;
   gameHistory?: ChronicleEntry[];
+  prevSuspicionVoteBreakdown?: VoteBreakdownEntry[];
+  prevDayVoteBreakdown?: VoteBreakdownEntry[];
 }
 
-function getPlayerViews(room: Room): PlayerView[] {
+function getPlayerViews(
+  room: Room,
+  getHasCompleted?: (playerId: string) => boolean | null
+): PlayerView[] {
   return Array.from(room.players.values()).map((p) => ({
     id: p.id,
     name: p.name,
@@ -82,6 +88,7 @@ function getPlayerViews(room: Room): PlayerView[] {
     isSilenced: p.isSilenced,
     isConnected: p.isConnected,
     isHost: p.id === room.hostId,
+    hasCompletedAction: getHasCompleted ? getHasCompleted(p.id) : null,
   }));
 }
 
@@ -123,6 +130,8 @@ export function buildPlayerRoomState(
   room: Room,
   player: Player
 ): RoomPublicState {
+  const phase = room.phase;
+
   const base: RoomPublicState = {
     code: room.code,
     hostId: room.hostId,
@@ -134,14 +143,18 @@ export function buildPlayerRoomState(
     spectators: getSpectatorViews(room),
   };
 
-  const phase = room.phase;
-
   if (phase.type === "night") {
     base.round = phase.round;
     const alive = getAlivePlayers(room);
     const submitted = phase.actions.submitted.size;
     const total = alive.length;
     base.nightProgress = { submitted, total };
+
+    base.players = getPlayerViews(room, (id) => {
+      const p = room.players.get(id);
+      if (!p || !p.isAlive) return null;
+      return phase.actions.submitted.has(id);
+    });
 
     if (
       player.roleId &&
@@ -167,6 +180,29 @@ export function buildPlayerRoomState(
     base.nightSilenced = nr.silenced
       ? { playerName: nr.silenced.playerName }
       : null;
+
+    if (!room.mysteryMode) {
+      if (nr.suspicionVoteBreakdown && nr.suspicionVoteBreakdown.length > 0) {
+        base.prevSuspicionVoteBreakdown = nr.suspicionVoteBreakdown;
+      }
+      const prevRound = room.history.find((h) => h.round === phase.round - 1);
+      if (prevRound && prevRound.dayVoteRounds.length > 0) {
+        const lastDayVote = prevRound.dayVoteRounds[prevRound.dayVoteRounds.length - 1];
+        const breakdown: VoteBreakdownEntry[] = [];
+        for (const [voterId, targetId] of Object.entries(lastDayVote.votes)) {
+          const voter = room.players.get(voterId);
+          const target = targetId === "abstain"
+            ? { name: "Abstain" }
+            : room.players.get(targetId);
+          if (voter && target) {
+            breakdown.push({ voterName: voter.name, targetName: target.name });
+          }
+        }
+        if (breakdown.length > 0) {
+          base.prevDayVoteBreakdown = breakdown;
+        }
+      }
+    }
   }
 
   if (phase.type === "day-voting") {
@@ -178,6 +214,13 @@ export function buildPlayerRoomState(
     base.dayVoteLabel = vr.label;
     base.dayVoteEligibleTargets = vr.eligibleTargets;
     base.dayVoteMyVote = vr.votes[player.id] ?? null;
+
+    base.players = getPlayerViews(room, (id) => {
+      const p = room.players.get(id);
+      if (!p || !p.isAlive) return null;
+      if (!vr.eligibleVoters.includes(id)) return null;
+      return vr.submitted.has(id);
+    });
 
     if (
       vr.submitted.size === vr.eligibleVoters.length ||
@@ -231,6 +274,8 @@ export function buildPlayerRoomState(
 }
 
 export function buildSpectatorRoomState(room: Room): RoomPublicState {
+  const phase = room.phase;
+
   const base: RoomPublicState = {
     code: room.code,
     hostId: room.hostId,
@@ -242,14 +287,18 @@ export function buildSpectatorRoomState(room: Room): RoomPublicState {
     spectators: getSpectatorViews(room),
   };
 
-  const phase = room.phase;
-
   if (phase.type === "night") {
     base.round = phase.round;
     const alive = getAlivePlayers(room);
     const submitted = phase.actions.submitted.size;
     const total = alive.length;
     base.nightProgress = { submitted, total };
+
+    base.players = getPlayerViews(room, (id) => {
+      const p = room.players.get(id);
+      if (!p || !p.isAlive) return null;
+      return phase.actions.submitted.has(id);
+    });
   }
 
   if (phase.type === "day") {
@@ -268,6 +317,29 @@ export function buildSpectatorRoomState(room: Room): RoomPublicState {
     base.nightSilenced = nr.silenced
       ? { playerName: nr.silenced.playerName }
       : null;
+
+    if (!room.mysteryMode) {
+      if (nr.suspicionVoteBreakdown && nr.suspicionVoteBreakdown.length > 0) {
+        base.prevSuspicionVoteBreakdown = nr.suspicionVoteBreakdown;
+      }
+      const prevRound = room.history.find((h) => h.round === phase.round - 1);
+      if (prevRound && prevRound.dayVoteRounds.length > 0) {
+        const lastDayVote = prevRound.dayVoteRounds[prevRound.dayVoteRounds.length - 1];
+        const breakdown: VoteBreakdownEntry[] = [];
+        for (const [voterId, targetId] of Object.entries(lastDayVote.votes)) {
+          const voter = room.players.get(voterId);
+          const target = targetId === "abstain"
+            ? { name: "Abstain" }
+            : room.players.get(targetId);
+          if (voter && target) {
+            breakdown.push({ voterName: voter.name, targetName: target.name });
+          }
+        }
+        if (breakdown.length > 0) {
+          base.prevDayVoteBreakdown = breakdown;
+        }
+      }
+    }
   }
 
   if (phase.type === "day-voting") {
@@ -277,6 +349,13 @@ export function buildSpectatorRoomState(room: Room): RoomPublicState {
     const total = vr.eligibleVoters.length;
     base.dayVoteProgress = { submitted, total };
     base.dayVoteLabel = vr.label;
+
+    base.players = getPlayerViews(room, (id) => {
+      const p = room.players.get(id);
+      if (!p || !p.isAlive) return null;
+      if (!vr.eligibleVoters.includes(id)) return null;
+      return vr.submitted.has(id);
+    });
 
     if (
       vr.submitted.size === vr.eligibleVoters.length ||
