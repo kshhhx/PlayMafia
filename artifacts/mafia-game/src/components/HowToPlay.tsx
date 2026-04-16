@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { HOW_TO_PLAY_TABS, type TabContent } from "@/data/howToPlayContent";
+import { HOW_TO_PLAY_TABS, type TabContent, type RoleInfo } from "@/data/howToPlayContent";
 
 interface HowToPlayProps {
   onClose: () => void;
@@ -79,7 +79,7 @@ export function HowToPlay({ onClose }: HowToPlayProps) {
           </div>
 
           {tab.winConditions && <WinConditions conditions={tab.winConditions} />}
-          {tab.roles && <RolesList roles={tab.roles} />}
+          {tab.roles && <RolesPanel roles={tab.roles} />}
           {tab.steps && <StepsList steps={tab.steps} />}
           {tab.specialRules && <SpecialRulesList rules={tab.specialRules} />}
         </div>
@@ -157,54 +157,96 @@ function WinConditions({
   );
 }
 
-function RolesList({ roles }: { roles: NonNullable<TabContent["roles"]> }) {
+function RolesPanel({ roles }: { roles: RoleInfo[] }) {
+  const [faction, setFaction] = useState<"civilian" | "mafia">("civilian");
+
+  const filtered = roles.filter((r) => r.faction === faction);
+
+  const grouped = filtered.reduce<Record<number, RoleInfo[]>>((acc, role) => {
+    const key = role.minPlayers;
+    if (!acc[key]) acc[key] = [];
+    acc[key].push(role);
+    return acc;
+  }, {});
+
+  const sortedKeys = Object.keys(grouped)
+    .map(Number)
+    .sort((a, b) => a - b);
+
   return (
-    <div className="space-y-2.5">
-      {roles.map((role) => (
-        <div
-          key={role.name}
-          className="noir-card p-3.5 space-y-1.5"
+    <div className="space-y-4">
+      {/* Faction toggle */}
+      <div className="flex gap-2">
+        <button
+          onClick={() => setFaction("civilian")}
+          className={`flex-1 py-2 rounded-sm noir-type text-xs tracking-widest uppercase transition-all ${
+            faction === "civilian"
+              ? "border border-[hsl(200_50%_45%)] bg-[hsl(200_50%_20%/0.4)] text-[hsl(200_50%_65%)]"
+              : "border border-[hsl(20_18%_18%)] text-[hsl(35_15%_40%)] hover:text-[hsl(35_15%_60%)]"
+          }`}
+        >
+          Civilians
+        </button>
+        <button
+          onClick={() => setFaction("mafia")}
+          className={`flex-1 py-2 rounded-sm noir-type text-xs tracking-widest uppercase transition-all ${
+            faction === "mafia"
+              ? "border border-[hsl(0_65%_45%)] bg-[hsl(0_65%_20%/0.4)] text-[hsl(0_65%_65%)]"
+              : "border border-[hsl(20_18%_18%)] text-[hsl(35_15%_40%)] hover:text-[hsl(35_15%_60%)]"
+          }`}
+        >
+          Mafia
+        </button>
+      </div>
+
+      {/* Grouped role cards */}
+      <div className="space-y-4">
+        {sortedKeys.map((minPlayers) => (
+          <div key={minPlayers}>
+            <div className="noir-type text-[10px] tracking-[0.25em] uppercase text-[hsl(35_15%_35%)] mb-2">
+              {minPlayers}+ players
+            </div>
+            <div className="space-y-2">
+              {grouped[minPlayers].map((role) => (
+                <RoleCard key={role.name} role={role} />
+              ))}
+            </div>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+function RoleCard({ role }: { role: RoleInfo }) {
+  const isCivilian = role.faction === "civilian";
+  return (
+    <div
+      className="noir-card p-3.5 space-y-1.5"
+      style={{
+        borderLeft: `3px solid ${isCivilian ? "hsl(200 50% 45%)" : "hsl(0 65% 45%)"}`,
+      }}
+    >
+      <div className="flex items-center justify-between gap-2">
+        <span
+          className="font-semibold text-sm"
+          style={{ color: isCivilian ? "hsl(200 50% 65%)" : "hsl(0 65% 65%)" }}
+        >
+          {role.name}
+        </span>
+        <span
+          className="noir-type text-[10px] tracking-widest uppercase px-2 py-0.5 rounded-sm"
           style={{
-            borderLeft: `3px solid ${
-              role.faction === "civilian"
-                ? "hsl(200 50% 45%)"
-                : "hsl(0 65% 45%)"
-            }`,
+            background: isCivilian ? "hsl(200 50% 20% / 0.5)" : "hsl(0 65% 20% / 0.5)",
+            color: isCivilian ? "hsl(200 50% 55%)" : "hsl(0 65% 55%)",
           }}
         >
-          <div className="flex items-center justify-between gap-2">
-            <span
-              className="font-semibold text-sm"
-              style={{
-                color:
-                  role.faction === "civilian"
-                    ? "hsl(200 50% 65%)"
-                    : "hsl(0 65% 65%)",
-              }}
-            >
-              {role.name}
-            </span>
-            <span
-              className="noir-type text-[10px] tracking-widest uppercase px-2 py-0.5 rounded-sm"
-              style={{
-                background:
-                  role.faction === "civilian"
-                    ? "hsl(200 50% 20% / 0.5)"
-                    : "hsl(0 65% 20% / 0.5)",
-                color:
-                  role.faction === "civilian"
-                    ? "hsl(200 50% 55%)"
-                    : "hsl(0 65% 55%)",
-              }}
-            >
-              {role.ability}
-            </span>
-          </div>
-          <p className="text-[hsl(35_15%_55%)] text-xs leading-relaxed font-serif">
-            {role.description}
-          </p>
-        </div>
-      ))}
+          {role.ability}
+        </span>
+      </div>
+      <p className="text-[hsl(35_15%_55%)] text-xs leading-relaxed font-serif">
+        {role.description}
+      </p>
     </div>
   );
 }
