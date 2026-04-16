@@ -15,6 +15,7 @@ export function SpectatorView() {
   if (!roomState) return null;
 
   const phase = roomState.phase;
+  const round = roomState.round;
 
   function handleLeave() {
     leaveRoom();
@@ -25,9 +26,9 @@ export function SpectatorView() {
     switch (phase) {
       case "lobby": return "Waiting Room";
       case "role-reveal": return "Role Reveal";
-      case "night": return `Night ${roomState.round ?? ""}`;
-      case "day": return `Day ${roomState.round ?? ""}`;
-      case "day-voting": return `Voting — Day ${roomState.round ?? ""}`;
+      case "night": return `Night ${round ?? ""}`;
+      case "day": return `Day ${round ?? ""}`;
+      case "day-voting": return `Voting — Day ${round ?? ""}`;
       case "elimination": return "Elimination";
       case "end": return "Game Over";
       default: return phase;
@@ -102,6 +103,13 @@ export function SpectatorView() {
                 No one was killed last night.
               </p>
             )}
+            {(roomState.additionalNightEliminated ?? []).map((e, i) => (
+              <div key={i} className="text-center">
+                <p className="blood-text text-base font-semibold">
+                  {e.playerName}
+                </p>
+              </div>
+            ))}
             {roomState.nightSilenced && (
               <div className="text-center border-t border-[hsl(35_15%_20%)] pt-3">
                 <p className="noir-type text-xs tracking-widest text-[hsl(35_15%_45%)] uppercase mb-1">

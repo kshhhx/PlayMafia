@@ -1,4 +1,20 @@
-export type RoleId = "bystander" | "detective" | "nurse" | "thug" | "godfather";
+export type RoleId =
+  | "bystander"
+  | "detective"
+  | "nurse"
+  | "thug"
+  | "godfather"
+  | "priest"
+  | "judge"
+  | "sheriff"
+  | "bodyguard"
+  | "vixen"
+  | "hypnotist"
+  | "journalist"
+  | "thief"
+  | "lawyer"
+  | "snitch";
+
 export type Faction = "civilian" | "mafia";
 export type PhaseType = "lobby" | "role-reveal" | "night" | "day" | "day-voting" | "elimination" | "end";
 
@@ -66,6 +82,7 @@ export interface RoomPublicState {
 
   suspicionBoard?: SuspicionEntry[];
   nightEliminated?: NightEliminatedInfo | null;
+  additionalNightEliminated?: NightEliminatedInfo[];
   nightSilenced?: NightSilencedInfo | null;
 
   dayVoteLabel?: string;
@@ -95,6 +112,32 @@ export interface RoleRevealInfo {
 }
 
 export interface DetectiveResult {
+  targetId: string;
+  targetName: string;
+  verdict: "mafia" | "not-mafia";
+}
+
+export interface JudgeResult {
+  targetId: string;
+  targetName: string;
+  verdict: "mafia" | "not-mafia";
+}
+
+export interface LawyerResult {
+  targetId: string;
+  targetName: string;
+  roleName: string;
+}
+
+export interface JournalistResult {
+  target1Id: string;
+  target1Name: string;
+  target2Id: string;
+  target2Name: string;
+  sameTeam: boolean;
+}
+
+export interface PriestInvestigateResult {
   targetId: string;
   targetName: string;
   verdict: "mafia" | "not-mafia";

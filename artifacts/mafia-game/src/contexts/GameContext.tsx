@@ -18,11 +18,20 @@ import type {
   RoomPublicState,
   RoleRevealInfo,
   DetectiveResult,
+  JudgeResult,
+  LawyerResult,
+  JournalistResult,
+  PriestInvestigateResult,
   LobbyJoinResponse,
 } from "@/types";
 
 const SESSION_KEY = "mafia_session_id";
 const KICKED_MESSAGE_KEY = "mafia_kicked_message";
+
+export interface PrivateNightNotification {
+  type: "blocked" | "seduced" | "hypnotized" | "priest-investigated-you";
+  round: number;
+}
 
 interface GameContextValue {
   connected: boolean;
@@ -32,6 +41,11 @@ interface GameContextValue {
   roomState: RoomPublicState | null;
   myRole: RoleRevealInfo | null;
   detectiveResults: DetectiveResult[];
+  judgeResults: JudgeResult[];
+  lawyerResults: LawyerResult[];
+  journalistResults: JournalistResult[];
+  priestInvestigateResults: PriestInvestigateResult[];
+  privateNotifications: PrivateNightNotification[];
   error: string | null;
   revoteNotice: string | null;
   isSpectator: boolean;
@@ -46,6 +60,8 @@ interface GameContextValue {
     suspicionVote?: string;
     roleAction?: string;
     mafiaKillVote?: string;
+    priestMode?: "kill" | "investigate";
+    journalistTarget2?: string;
   }) => void;
   startDayVote: () => void;
   submitDayVote: (vote: string) => void;
@@ -69,6 +85,11 @@ export function GameProvider({ children }: { children: React.ReactNode }) {
   const [roomState, setRoomState] = useState<RoomPublicState | null>(null);
   const [myRole, setMyRole] = useState<RoleRevealInfo | null>(null);
   const [detectiveResults, setDetectiveResults] = useState<DetectiveResult[]>([]);
+  const [judgeResults, setJudgeResults] = useState<JudgeResult[]>([]);
+  const [lawyerResults, setLawyerResults] = useState<LawyerResult[]>([]);
+  const [journalistResults, setJournalistResults] = useState<JournalistResult[]>([]);
+  const [priestInvestigateResults, setPriestInvestigateResults] = useState<PriestInvestigateResult[]>([]);
+  const [privateNotifications, setPrivateNotifications] = useState<PrivateNightNotification[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [revoteNotice, setRevoteNotice] = useState<string | null>(null);
   const [isSpectator, setIsSpectator] = useState(false);
@@ -78,6 +99,7 @@ export function GameProvider({ children }: { children: React.ReactNode }) {
   const prevPhaseRef = useRef<string | null>(null);
   const prevHostIdRef = useRef<string | null>(null);
   const isRejoinRef = useRef(false);
+  const currentRoundRef = useRef<number | null>(null);
 
   useEffect(() => {
     if (!roomState) return;
@@ -120,6 +142,10 @@ export function GameProvider({ children }: { children: React.ReactNode }) {
       setTimeout(() => setJustBecameHost(false), 8000);
     }
     prevHostIdRef.current = roomState.hostId;
+
+    if (roomState.round !== null) {
+      currentRoundRef.current = roomState.round;
+    }
   }, [roomState, playerId]);
 
   useEffect(() => {
@@ -159,6 +185,11 @@ export function GameProvider({ children }: { children: React.ReactNode }) {
       if (state.phase === "lobby") {
         setMyRole(null);
         setDetectiveResults([]);
+        setJudgeResults([]);
+        setLawyerResults([]);
+        setJournalistResults([]);
+        setPriestInvestigateResults([]);
+        setPrivateNotifications([]);
       }
     };
 
@@ -168,6 +199,42 @@ export function GameProvider({ children }: { children: React.ReactNode }) {
 
     const onDetectiveResult = (result: DetectiveResult) => {
       setDetectiveResults((prev) => [...prev, result]);
+    };
+
+    const onJudgeResult = (result: JudgeResult) => {
+      setJudgeResults((prev) => [...prev, result]);
+    };
+
+    const onLawyerResult = (result: LawyerResult) => {
+      setLawyerResults((prev) => [...prev, result]);
+    };
+
+    const onJournalistResult = (result: JournalistResult) => {
+      setJournalistResults((prev) => [...prev, result]);
+    };
+
+    const onPriestInvestigateResult = (result: PriestInvestigateResult) => {
+      setPriestInvestigateResults((prev) => [...prev, result]);
+    };
+
+    const onYouWereBlocked = () => {
+      const round = currentRoundRef.current ?? 0;
+      setPrivateNotifications((prev) => [...prev, { type: "blocked", round }]);
+    };
+
+    const onYouWereSeduced = () => {
+      const round = currentRoundRef.current ?? 0;
+      setPrivateNotifications((prev) => [...prev, { type: "seduced", round }]);
+    };
+
+    const onYouWereHypnotized = () => {
+      const round = currentRoundRef.current ?? 0;
+      setPrivateNotifications((prev) => [...prev, { type: "hypnotized", round }]);
+    };
+
+    const onPriestInvestigatedYou = () => {
+      const round = currentRoundRef.current ?? 0;
+      setPrivateNotifications((prev) => [...prev, { type: "priest-investigated-you", round }]);
     };
 
     const onRoomError = ({ message }: { message: string }) => {
@@ -208,6 +275,11 @@ export function GameProvider({ children }: { children: React.ReactNode }) {
       setRoomState(null);
       setMyRole(null);
       setDetectiveResults([]);
+      setJudgeResults([]);
+      setLawyerResults([]);
+      setJournalistResults([]);
+      setPriestInvestigateResults([]);
+      setPrivateNotifications([]);
       setError(null);
       setIsSpectator(false);
       setSpectatorName(null);
@@ -219,6 +291,14 @@ export function GameProvider({ children }: { children: React.ReactNode }) {
     socket.on("room:state", onRoomState);
     socket.on("role:reveal", onRoleReveal);
     socket.on("detective:result", onDetectiveResult);
+    socket.on("judge:result", onJudgeResult);
+    socket.on("lawyer:result", onLawyerResult);
+    socket.on("journalist:result", onJournalistResult);
+    socket.on("priest:investigate:result", onPriestInvestigateResult);
+    socket.on("night:you:were:blocked", onYouWereBlocked);
+    socket.on("night:you:were:seduced", onYouWereSeduced);
+    socket.on("night:you:were:hypnotized", onYouWereHypnotized);
+    socket.on("night:priest:investigated:you", onPriestInvestigatedYou);
     socket.on("room:error", onRoomError);
     socket.on("day:revote", onDayRevote);
     socket.on("game:paused", onGamePaused);
@@ -238,6 +318,14 @@ export function GameProvider({ children }: { children: React.ReactNode }) {
       socket.off("room:state", onRoomState);
       socket.off("role:reveal", onRoleReveal);
       socket.off("detective:result", onDetectiveResult);
+      socket.off("judge:result", onJudgeResult);
+      socket.off("lawyer:result", onLawyerResult);
+      socket.off("journalist:result", onJournalistResult);
+      socket.off("priest:investigate:result", onPriestInvestigateResult);
+      socket.off("night:you:were:blocked", onYouWereBlocked);
+      socket.off("night:you:were:seduced", onYouWereSeduced);
+      socket.off("night:you:were:hypnotized", onYouWereHypnotized);
+      socket.off("night:priest:investigated:you", onPriestInvestigatedYou);
       socket.off("room:error", onRoomError);
       socket.off("day:revote", onDayRevote);
       socket.off("game:paused", onGamePaused);
@@ -315,6 +403,8 @@ export function GameProvider({ children }: { children: React.ReactNode }) {
     suspicionVote?: string;
     roleAction?: string;
     mafiaKillVote?: string;
+    priestMode?: "kill" | "investigate";
+    journalistTarget2?: string;
   }) => {
     getSocket().emit("night:action", payload);
   }, []);
@@ -343,6 +433,11 @@ export function GameProvider({ children }: { children: React.ReactNode }) {
     getSocket().emit("lobby:restart");
     setMyRole(null);
     setDetectiveResults([]);
+    setJudgeResults([]);
+    setLawyerResults([]);
+    setJournalistResults([]);
+    setPriestInvestigateResults([]);
+    setPrivateNotifications([]);
   }, []);
 
   const kickPlayer = useCallback((targetPlayerId: string) => {
@@ -363,6 +458,11 @@ export function GameProvider({ children }: { children: React.ReactNode }) {
     setRoomState(null);
     setMyRole(null);
     setDetectiveResults([]);
+    setJudgeResults([]);
+    setLawyerResults([]);
+    setJournalistResults([]);
+    setPriestInvestigateResults([]);
+    setPrivateNotifications([]);
     setError(null);
     setIsSpectator(false);
     setSpectatorName(null);
@@ -380,6 +480,11 @@ export function GameProvider({ children }: { children: React.ReactNode }) {
         roomState,
         myRole,
         detectiveResults,
+        judgeResults,
+        lawyerResults,
+        journalistResults,
+        priestInvestigateResults,
+        privateNotifications,
         error,
         revoteNotice,
         isSpectator,

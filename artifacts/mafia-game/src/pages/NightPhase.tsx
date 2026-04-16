@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import React, { useState, useEffect } from "react";
 import { useGame } from "@/contexts/GameContext";
 import { HostControls } from "@/components/HostControls";
 import { GameTabs } from "@/components/GameTabs";
@@ -7,11 +7,13 @@ import { PlayerList } from "@/components/PlayerList";
 import type { PlayerView } from "@/types";
 
 export function NightPhase() {
-  const { roomState, myRole, playerId, submitNightAction, detectiveResults } = useGame();
+  const { roomState, myRole, playerId, submitNightAction, detectiveResults, judgeResults, lawyerResults, journalistResults, priestInvestigateResults, privateNotifications } = useGame();
 
   const [suspicionVote, setSuspicionVote] = useState<string | null>(null);
   const [roleAction, setRoleAction] = useState<string | null>(null);
   const [mafiaKillVote, setMafiaKillVote] = useState<string | null>(null);
+  const [priestMode, setPriestMode] = useState<"kill" | "investigate" | null>(null);
+  const [journalistTarget2, setJournalistTarget2] = useState<string | null>(null);
   const [submitted, setSubmitted] = useState(false);
   const [openPopup, setOpenPopup] = useState<string | null>(null);
 
@@ -20,6 +22,8 @@ export function NightPhase() {
     setSuspicionVote(null);
     setRoleAction(null);
     setMafiaKillVote(null);
+    setPriestMode(null);
+    setJournalistTarget2(null);
     setOpenPopup(null);
   }, [roomState?.round]);
 
@@ -51,6 +55,9 @@ export function NightPhase() {
   const progress = roomState.nightProgress;
   const mafiaVotes = roomState.mafiaKillVotes ?? {};
 
+  const currentRound = roomState.round ?? 1;
+  const thisRoundNotifications = privateNotifications.filter((n) => n.round === currentRound - 1);
+
   function getKillVoteBorderStyle(targetId: string): React.CSSProperties {
     const isTeammate = mafiaTeammateIds.has(targetId);
     const count = Object.values(mafiaVotes).filter((v) => v === targetId).length;
@@ -70,19 +77,29 @@ export function NightPhase() {
   }
 
   function handleSubmit() {
-    const payload: { suspicionVote?: string; roleAction?: string; mafiaKillVote?: string } = {};
+    const payload: {
+      suspicionVote?: string;
+      roleAction?: string;
+      mafiaKillVote?: string;
+      priestMode?: "kill" | "investigate";
+      journalistTarget2?: string;
+    } = {};
 
-    if (suspicionVote) payload.suspicionVote = suspicionVote;
-    else payload.suspicionVote = "abstain";
+    payload.suspicionVote = suspicionVote ?? "abstain";
 
-    if (roleId === "detective" || roleId === "nurse" || roleId === "godfather") {
-      if (roleAction) payload.roleAction = roleAction;
-      else payload.roleAction = "abstain";
+    const hasNightAction = ["detective", "nurse", "godfather", "priest", "judge", "sheriff", "bodyguard", "vixen", "hypnotist", "journalist", "thief", "lawyer", "snitch"].includes(roleId);
+    if (hasNightAction) {
+      payload.roleAction = roleAction ?? "abstain";
+      if (roleId === "priest" && priestMode) {
+        payload.priestMode = priestMode;
+      }
+      if (roleId === "journalist" && journalistTarget2) {
+        payload.journalistTarget2 = journalistTarget2;
+      }
     }
 
-    if (roleId === "thug" || roleId === "godfather") {
-      if (mafiaKillVote) payload.mafiaKillVote = mafiaKillVote;
-      else payload.mafiaKillVote = "abstain";
+    if (roleId === "thug" || roleId === "godfather" || roleId === "thief" || roleId === "lawyer" || roleId === "snitch") {
+      payload.mafiaKillVote = mafiaKillVote ?? "abstain";
     }
 
     submitNightAction(payload);
@@ -103,7 +120,7 @@ export function NightPhase() {
     return (
       <DeadPlayerNightView
         progress={progress}
-        round={roomState.round ?? 1}
+        round={currentRound}
         isMafia={isMafia}
         mafiaVotes={mafiaVotes}
         players={roomState.players}
@@ -120,7 +137,7 @@ export function NightPhase() {
         Night Falls
       </div>
       <h1 className="noir-headline text-3xl text-[hsl(240_30%_75%)]">
-        Round {roomState.round ?? 1}
+        Round {currentRound}
       </h1>
       {submitted && (
         <div className="inline-block px-3 py-1 mt-1 bg-[hsl(43_74%_49%/0.1)] border border-[hsl(43_74%_49%/0.3)] text-sm gold-text">
@@ -130,8 +147,29 @@ export function NightPhase() {
     </>
   );
 
+
   const announcementsContent = (
     <div className="space-y-4">
+      {/* Last night private notifications */}
+      {thisRoundNotifications.length > 0 && (
+        <div className="noir-card p-4 space-y-2">
+          <div className="noir-type text-xs text-[hsl(270_40%_60%/0.7)] uppercase tracking-widest">
+            Last Night — Private
+          </div>
+          {thisRoundNotifications.map((n, i) => (
+            <div key={i} className="flex items-center gap-2 text-sm">
+              <div className="w-2 h-2 rounded-full bg-[hsl(270_40%_50%)]" />
+              <span className="text-[hsl(40_30%_65%)]">
+                {n.type === "blocked" && "You were blocked last night. Your ability was discarded."}
+                {n.type === "seduced" && "You were seduced last night. Your ability was discarded."}
+                {n.type === "hypnotized" && "You were hypnotized last night. Your day vote was mirrored."}
+                {n.type === "priest-investigated-you" && "The Priest investigated you last night."}
+              </span>
+            </div>
+          ))}
+        </div>
+      )}
+
       {/* Progress */}
       {progress && (
         <div className="noir-card p-4 space-y-2">
@@ -189,6 +227,83 @@ export function NightPhase() {
         </div>
       )}
 
+      {/* Judge investigation history */}
+      {roleId === "judge" && judgeResults.length > 0 && (
+        <div className="noir-card p-4 space-y-2">
+          <div className="noir-type text-xs text-[hsl(200_50%_55%/0.7)] uppercase tracking-widest">
+            Court Files
+          </div>
+          <div className="space-y-1">
+            {judgeResults.map((r, i) => (
+              <div key={i} className="flex items-center justify-between text-sm">
+                <span className="text-[hsl(40_30%_70%)]">{r.targetName}</span>
+                <span className={r.verdict === "mafia" ? "blood-text font-bold" : "text-[hsl(120_40%_50%)]"}>
+                  {r.verdict === "mafia" ? "Mafia" : "Innocent"}
+                </span>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {/* Lawyer investigation history */}
+      {roleId === "lawyer" && lawyerResults.length > 0 && (
+        <div className="noir-card p-4 space-y-2">
+          <div className="noir-type text-xs text-[hsl(0_65%_50%/0.7)] uppercase tracking-widest">
+            Case Files
+          </div>
+          <div className="space-y-1">
+            {lawyerResults.map((r, i) => (
+              <div key={i} className="flex items-center justify-between text-sm">
+                <span className="text-[hsl(40_30%_70%)]">{r.targetName}</span>
+                <span className="gold-text font-semibold">{r.roleName}</span>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {/* Journalist results */}
+      {roleId === "journalist" && journalistResults.length > 0 && (
+        <div className="noir-card p-4 space-y-2">
+          <div className="noir-type text-xs text-[hsl(200_50%_55%/0.7)] uppercase tracking-widest">
+            Research Files
+          </div>
+          <div className="space-y-2">
+            {journalistResults.map((r, i) => (
+              <div key={i} className="text-sm">
+                <span className="text-[hsl(40_30%_70%)]">{r.target1Name}</span>
+                <span className="text-[hsl(35_15%_45%)]"> & </span>
+                <span className="text-[hsl(40_30%_70%)]">{r.target2Name}</span>
+                <span className="text-[hsl(35_15%_45%)]"> — </span>
+                <span className={r.sameTeam ? "text-[hsl(120_40%_50%)] font-semibold" : "blood-text font-semibold"}>
+                  {r.sameTeam ? "Same team" : "Different teams"}
+                </span>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {/* Priest investigate results */}
+      {roleId === "priest" && priestInvestigateResults.length > 0 && (
+        <div className="noir-card p-4 space-y-2">
+          <div className="noir-type text-xs text-[hsl(200_50%_55%/0.7)] uppercase tracking-widest">
+            Holy Records
+          </div>
+          <div className="space-y-1">
+            {priestInvestigateResults.map((r, i) => (
+              <div key={i} className="flex items-center justify-between text-sm">
+                <span className="text-[hsl(40_30%_70%)]">{r.targetName}</span>
+                <span className={r.verdict === "mafia" ? "blood-text font-bold" : "text-[hsl(120_40%_50%)]"}>
+                  {r.verdict === "mafia" ? "Mafia" : "Innocent"}
+                </span>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+
       {/* Player list */}
       <div className="noir-card p-4 space-y-2">
         <div className="noir-type text-xs text-[hsl(35_15%_45%)] uppercase tracking-widest mb-1">
@@ -209,6 +324,9 @@ export function NightPhase() {
     ? "Abstain"
     : mafiaKillVote
     ? mafiaKillTargets.find((p) => p.id === mafiaKillVote)?.name ?? null
+    : null;
+  const journalist2PlayerName = journalistTarget2
+    ? alivePlayers.find((p) => p.id === journalistTarget2)?.name ?? null
     : null;
 
   const actionsContent = (
@@ -263,6 +381,30 @@ export function NightPhase() {
         </ActionButton>
       )}
 
+      {/* Judge: investigate — excludes self */}
+      {roleId === "judge" && (
+        <ActionButton
+          emoji="⚖️"
+          label="Investigate"
+          color="blue"
+          selectedName={roleActionPlayerName}
+          isOpen={openPopup === "judge-investigate"}
+          onToggle={() => handleOpenPopup("judge-investigate")}
+          onClose={handleClosePopup}
+          disabled={false}
+        >
+          <PlayerPickerList
+            players={aliveOthers}
+            selected={roleAction}
+            onSelect={(id) => {
+              setRoleAction(id);
+              handleClosePopup();
+            }}
+            disabled={false}
+          />
+        </ActionButton>
+      )}
+
       {/* Nurse: protect — excludes self */}
       {roleId === "nurse" && (
         <ActionButton
@@ -287,8 +429,265 @@ export function NightPhase() {
         </ActionButton>
       )}
 
+      {/* Sheriff: kill — excludes self */}
+      {roleId === "sheriff" && (
+        <ActionButton
+          emoji="🔫"
+          label="Kill Target"
+          color="red"
+          selectedName={roleActionPlayerName}
+          isOpen={openPopup === "sheriff-kill"}
+          onToggle={() => handleOpenPopup("sheriff-kill")}
+          onClose={handleClosePopup}
+          disabled={false}
+        >
+          <PlayerPickerList
+            players={aliveOthers}
+            selected={roleAction}
+            onSelect={(id) => {
+              setRoleAction(id);
+              handleClosePopup();
+            }}
+            disabled={false}
+          />
+        </ActionButton>
+      )}
+
+      {/* Bodyguard: protect — excludes self */}
+      {roleId === "bodyguard" && (
+        <ActionButton
+          emoji="🛡️"
+          label="Protect"
+          color="green"
+          selectedName={roleActionPlayerName}
+          isOpen={openPopup === "bodyguard"}
+          onToggle={() => handleOpenPopup("bodyguard")}
+          onClose={handleClosePopup}
+          disabled={false}
+        >
+          <PlayerPickerList
+            players={aliveOthers}
+            selected={roleAction}
+            onSelect={(id) => {
+              setRoleAction(id);
+              handleClosePopup();
+            }}
+            disabled={false}
+          />
+        </ActionButton>
+      )}
+
+      {/* Vixen: seduce — excludes self */}
+      {roleId === "vixen" && (
+        <ActionButton
+          emoji="💋"
+          label="Seduce"
+          color="purple"
+          selectedName={roleActionPlayerName}
+          isOpen={openPopup === "vixen"}
+          onToggle={() => handleOpenPopup("vixen")}
+          onClose={handleClosePopup}
+          disabled={false}
+        >
+          <PlayerPickerList
+            players={aliveOthers}
+            selected={roleAction}
+            onSelect={(id) => {
+              setRoleAction(id);
+              handleClosePopup();
+            }}
+            disabled={false}
+          />
+        </ActionButton>
+      )}
+
+      {/* Hypnotist: hypnotize — excludes self */}
+      {roleId === "hypnotist" && (
+        <ActionButton
+          emoji="🌀"
+          label="Hypnotize"
+          color="purple"
+          selectedName={roleActionPlayerName}
+          isOpen={openPopup === "hypnotist"}
+          onToggle={() => handleOpenPopup("hypnotist")}
+          onClose={handleClosePopup}
+          disabled={false}
+        >
+          <PlayerPickerList
+            players={aliveOthers}
+            selected={roleAction}
+            onSelect={(id) => {
+              setRoleAction(id);
+              handleClosePopup();
+            }}
+            disabled={false}
+          />
+        </ActionButton>
+      )}
+
+      {/* Priest: mode toggle + target */}
+      {roleId === "priest" && (
+        <div className="space-y-2">
+          <div className="noir-type text-xs text-[hsl(35_15%_45%)] uppercase tracking-widest">
+            Choose Ability
+          </div>
+          <div className="flex gap-2">
+            <button
+              className={`vote-btn flex-1 ${priestMode === "kill" ? "vote-selected" : ""}`}
+              onClick={() => setPriestMode("kill")}
+            >
+              ⚔️ Kill
+            </button>
+            <button
+              className={`vote-btn flex-1 ${priestMode === "investigate" ? "vote-selected" : ""}`}
+              onClick={() => setPriestMode("investigate")}
+            >
+              🔍 Investigate
+            </button>
+          </div>
+          <ActionButton
+            emoji="✝️"
+            label={priestMode === "kill" ? "Kill Target" : priestMode === "investigate" ? "Investigate Target" : "Choose Target"}
+            color={priestMode === "kill" ? "red" : "blue"}
+            selectedName={roleActionPlayerName}
+            isOpen={openPopup === "priest"}
+            onToggle={() => handleOpenPopup("priest")}
+            onClose={handleClosePopup}
+            disabled={false}
+          >
+            <PlayerPickerList
+              players={aliveOthers}
+              selected={roleAction}
+              onSelect={(id) => {
+                setRoleAction(id);
+                handleClosePopup();
+              }}
+              disabled={false}
+            />
+          </ActionButton>
+        </div>
+      )}
+
+      {/* Journalist: two-player picker */}
+      {roleId === "journalist" && (
+        <div className="space-y-2">
+          <ActionButton
+            emoji="📰"
+            label="Research Player 1"
+            color="blue"
+            selectedName={roleActionPlayerName}
+            isOpen={openPopup === "journalist1"}
+            onToggle={() => handleOpenPopup("journalist1")}
+            onClose={handleClosePopup}
+            disabled={false}
+          >
+            <PlayerPickerList
+              players={alivePlayers}
+              selected={roleAction}
+              onSelect={(id) => {
+                setRoleAction(id);
+                handleClosePopup();
+              }}
+              disabled={false}
+            />
+          </ActionButton>
+          <ActionButton
+            emoji="📰"
+            label="Research Player 2"
+            color="blue"
+            selectedName={journalist2PlayerName}
+            isOpen={openPopup === "journalist2"}
+            onToggle={() => handleOpenPopup("journalist2")}
+            onClose={handleClosePopup}
+            disabled={false}
+          >
+            <PlayerPickerList
+              players={alivePlayers}
+              selected={journalistTarget2}
+              onSelect={(id) => {
+                setJournalistTarget2(id);
+                handleClosePopup();
+              }}
+              disabled={false}
+            />
+          </ActionButton>
+        </div>
+      )}
+
+      {/* Thief: block — excludes self */}
+      {roleId === "thief" && (
+        <ActionButton
+          emoji="🚫"
+          label="Block"
+          color="red"
+          selectedName={roleActionPlayerName}
+          isOpen={openPopup === "thief"}
+          onToggle={() => handleOpenPopup("thief")}
+          onClose={handleClosePopup}
+          disabled={false}
+        >
+          <PlayerPickerList
+            players={aliveOthers}
+            selected={roleAction}
+            onSelect={(id) => {
+              setRoleAction(id);
+              handleClosePopup();
+            }}
+            disabled={false}
+          />
+        </ActionButton>
+      )}
+
+      {/* Lawyer: investigate exact role — excludes self */}
+      {roleId === "lawyer" && (
+        <ActionButton
+          emoji="⚖️"
+          label="Investigate Role"
+          color="red"
+          selectedName={roleActionPlayerName}
+          isOpen={openPopup === "lawyer"}
+          onToggle={() => handleOpenPopup("lawyer")}
+          onClose={handleClosePopup}
+          disabled={false}
+        >
+          <PlayerPickerList
+            players={aliveOthers}
+            selected={roleAction}
+            onSelect={(id) => {
+              setRoleAction(id);
+              handleClosePopup();
+            }}
+            disabled={false}
+          />
+        </ActionButton>
+      )}
+
+      {/* Snitch: badmouth — excludes self */}
+      {roleId === "snitch" && (
+        <ActionButton
+          emoji="🤫"
+          label="Badmouth"
+          color="red"
+          selectedName={roleActionPlayerName}
+          isOpen={openPopup === "snitch"}
+          onToggle={() => handleOpenPopup("snitch")}
+          onClose={handleClosePopup}
+          disabled={false}
+        >
+          <PlayerPickerList
+            players={aliveOthers}
+            selected={roleAction}
+            onSelect={(id) => {
+              setRoleAction(id);
+              handleClosePopup();
+            }}
+            disabled={false}
+          />
+        </ActionButton>
+      )}
+
       {/* Mafia kill vote — includes self + teammates (friendly fire); abstain stays available */}
-      {(roleId === "thug" || roleId === "godfather") && (
+      {(roleId === "thug" || roleId === "godfather" || roleId === "thief" || roleId === "lawyer" || roleId === "snitch") && (
         <ActionButton
           emoji="🔫"
           label="Kill Vote"

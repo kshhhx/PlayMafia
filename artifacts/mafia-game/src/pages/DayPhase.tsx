@@ -6,7 +6,7 @@ import { PlayerList } from "@/components/PlayerList";
 import { getRoleDisplayName } from "@/lib/utils";
 
 export function DayPhase() {
-  const { roomState, playerId, myRole, detectiveResults, justBecameHost } = useGame();
+  const { roomState, playerId, myRole, detectiveResults, judgeResults, lawyerResults, journalistResults, priestInvestigateResults, privateNotifications, justBecameHost } = useGame();
 
   if (!roomState) return null;
 
@@ -17,11 +17,32 @@ export function DayPhase() {
   const isHost = roomState.hostId === playerId;
   const maxVotes = board.length > 0 ? Math.max(...board.map((e) => e.count), 1) : 1;
 
+  const additionalElim = roomState.additionalNightEliminated ?? [];
+  const allEliminatedNames = new Set<string>([
+    ...(nightElim ? [nightElim.playerName] : []),
+    ...additionalElim.map((e) => e.playerName),
+  ]);
+
   const lastDetectiveResult = detectiveResults.length > 0
     ? detectiveResults[detectiveResults.length - 1]
     : null;
+  const lastJudgeResult = judgeResults.length > 0
+    ? judgeResults[judgeResults.length - 1]
+    : null;
+  const lastLawyerResult = lawyerResults.length > 0
+    ? lawyerResults[lawyerResults.length - 1]
+    : null;
+  const lastJournalistResult = journalistResults.length > 0
+    ? journalistResults[journalistResults.length - 1]
+    : null;
+  const lastPriestResult = priestInvestigateResults.length > 0
+    ? priestInvestigateResults[priestInvestigateResults.length - 1]
+    : null;
 
-  const showNightSil = nightSil && nightSil.playerName !== nightElim?.playerName;
+  const currentRound = roomState.round ?? 1;
+  const lastRoundNotifications = privateNotifications.filter((n) => n.round === currentRound);
+
+  const showNightSil = nightSil && !allEliminatedNames.has(nightSil.playerName);
 
   const header = (
     <>
@@ -63,12 +84,49 @@ export function DayPhase() {
           </div>
         )}
 
+        {/* Additional eliminations (Sheriff / Priest kills) */}
+        {additionalElim.map((e, i) => (
+          <div key={i} className="space-y-1">
+            <div className="flex items-center gap-2">
+              <div className="w-2 h-2 rounded-full bg-[hsl(0_65%_40%)]" />
+              <span className="text-[hsl(40_30%_70%)]">
+                <span className="font-bold blood-text">{e.playerName}</span> was found dead.
+              </span>
+            </div>
+            {!roomState.mysteryMode && e.roleId && (
+              <div className="ml-4 text-xs text-[hsl(35_15%_45%)]">
+                Role revealed: <span className="gold-text font-semibold">{getRoleDisplayName(e.roleId)}</span>
+              </div>
+            )}
+          </div>
+        ))}
+
         {showNightSil && (
           <div className="flex items-center gap-2">
             <div className="w-2 h-2 rounded-full bg-[hsl(43_74%_45%)]" />
             <span className="text-[hsl(40_30%_70%)]">
               <span className="font-bold gold-text">{nightSil!.playerName}</span> was silenced and cannot vote today.
             </span>
+          </div>
+        )}
+
+        {/* Private notifications from last night */}
+        {lastRoundNotifications.length > 0 && (
+          <div className="pt-2 mt-1 border-t border-[hsl(270_40%_45%/0.2)] space-y-1">
+            <div className="noir-type text-xs text-[hsl(270_40%_55%/0.7)] uppercase tracking-widest mb-1">
+              Private
+            </div>
+            {lastRoundNotifications.map((n, i) => (
+              <div key={i} className="flex items-center gap-2 text-sm">
+                <div className="w-2 h-2 rounded-full bg-[hsl(270_40%_50%)]" />
+                <span className="text-[hsl(40_30%_65%)]">
+                  {n.type === "blocked" && "You were blocked last night — your ability was discarded."}
+                  {n.type === "seduced" && "You were seduced last night — your ability was discarded."}
+                  {n.type === "hypnotized" && "You were hypnotized last night — your vote was mirrored."}
+                  {n.type === "priest-investigated-you" && "The Priest investigated you last night."}
+                </span>
+              </div>
+            ))}
           </div>
         )}
 
@@ -82,6 +140,70 @@ export function DayPhase() {
               {" "}is{" "}
               <span className={lastDetectiveResult.verdict === "mafia" ? "blood-text font-bold" : "text-[hsl(120_40%_50%)] font-semibold"}>
                 {lastDetectiveResult.verdict === "mafia" ? "Mafia" : "Innocent"}
+              </span>
+              .
+            </span>
+          </div>
+        )}
+
+        {/* Judge's private result for last night */}
+        {lastJudgeResult && (
+          <div className="pt-2 mt-1 border-t border-[hsl(200_50%_40%/0.2)] flex items-center gap-2">
+            <div className="w-2 h-2 rounded-full bg-[hsl(200_50%_45%)]" />
+            <span className="text-[hsl(40_30%_65%)] text-sm">
+              Your court ruling:{" "}
+              <span className="font-semibold text-[hsl(200_50%_65%)]">{lastJudgeResult.targetName}</span>
+              {" "}is{" "}
+              <span className={lastJudgeResult.verdict === "mafia" ? "blood-text font-bold" : "text-[hsl(120_40%_50%)] font-semibold"}>
+                {lastJudgeResult.verdict === "mafia" ? "Mafia" : "Innocent"}
+              </span>
+              .
+            </span>
+          </div>
+        )}
+
+        {/* Lawyer's private result for last night */}
+        {lastLawyerResult && (
+          <div className="pt-2 mt-1 border-t border-[hsl(0_65%_45%/0.2)] flex items-center gap-2">
+            <div className="w-2 h-2 rounded-full bg-[hsl(0_65%_45%)]" />
+            <span className="text-[hsl(40_30%_65%)] text-sm">
+              Your case file:{" "}
+              <span className="font-semibold text-[hsl(40_30%_75%)]">{lastLawyerResult.targetName}</span>
+              {" "}is a{" "}
+              <span className="gold-text font-bold">{lastLawyerResult.roleName}</span>
+              .
+            </span>
+          </div>
+        )}
+
+        {/* Journalist's private result for last night */}
+        {lastJournalistResult && (
+          <div className="pt-2 mt-1 border-t border-[hsl(200_50%_40%/0.2)]">
+            <div className="w-2 h-2 rounded-full bg-[hsl(200_50%_45%)] inline-block mr-2" />
+            <span className="text-[hsl(40_30%_65%)] text-sm">
+              Your story:{" "}
+              <span className="font-semibold text-[hsl(40_30%_75%)]">{lastJournalistResult.target1Name}</span>
+              {" "}&{" "}
+              <span className="font-semibold text-[hsl(40_30%_75%)]">{lastJournalistResult.target2Name}</span>
+              {" "}are{" "}
+              <span className={lastJournalistResult.sameTeam ? "text-[hsl(120_40%_50%)] font-semibold" : "blood-text font-semibold"}>
+                {lastJournalistResult.sameTeam ? "on the same team" : "on different teams"}
+              </span>
+              .
+            </span>
+          </div>
+        )}
+
+        {/* Priest's investigate result for last night */}
+        {lastPriestResult && (
+          <div className="pt-2 mt-1 border-t border-[hsl(200_50%_40%/0.2)] flex items-center gap-2">
+            <div className="w-2 h-2 rounded-full bg-[hsl(200_50%_45%)]" />
+            <span className="text-[hsl(40_30%_65%)] text-sm">
+              Your blessing:{" "}
+              <span className="font-semibold text-[hsl(200_50%_65%)]">{lastPriestResult.targetName}</span>
+              {" "}is{" "}
+              <span className={lastPriestResult.verdict === "mafia" ? "blood-text font-bold" : "text-[hsl(120_40%_50%)] font-semibold"}>
+                {lastPriestResult.verdict === "mafia" ? "Mafia" : "Innocent"}
               </span>
               .
             </span>

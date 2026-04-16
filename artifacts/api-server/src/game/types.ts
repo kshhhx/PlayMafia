@@ -1,4 +1,19 @@
-export type RoleId = "bystander" | "detective" | "nurse" | "thug" | "godfather";
+export type RoleId =
+  | "bystander"
+  | "detective"
+  | "nurse"
+  | "thug"
+  | "godfather"
+  | "priest"
+  | "judge"
+  | "sheriff"
+  | "bodyguard"
+  | "vixen"
+  | "hypnotist"
+  | "journalist"
+  | "thief"
+  | "lawyer"
+  | "snitch";
 
 export type Faction = "civilian" | "mafia";
 
@@ -12,6 +27,16 @@ export interface RoleDefinition {
   hasNightAction: boolean;
   hasMafiaKillVote: boolean;
   hasSilenceAction: boolean;
+  hasKillAction?: boolean;
+  hasBlockAction?: boolean;
+  hasSeduce?: boolean;
+  hasHypnotize?: boolean;
+  hasJournalistAction?: boolean;
+  hasBadmouth?: boolean;
+  hasLawyerInvestigate?: boolean;
+  hasPriestAction?: boolean;
+  hasBodyguardAction?: boolean;
+  hasJudgeInvestigate?: boolean;
 }
 
 export interface Player {
@@ -24,6 +49,9 @@ export interface Player {
   isSilenced: boolean;
   isConnected: boolean;
   isHost: boolean;
+  isBlocked: boolean;
+  isSeduced: boolean;
+  hypnotizedBy: string | null;
 }
 
 export interface NightActions {
@@ -32,6 +60,18 @@ export interface NightActions {
   nurseTarget: string | null;
   godfatherSilenceTarget: string | null;
   mafiaKillVotes: Record<string, string | "abstain">;
+  priestTarget: string | null;
+  priestMode: "kill" | "investigate" | null;
+  judgeTarget: string | null;
+  sheriffTarget: string | null;
+  bodyguardTarget: string | null;
+  vixenTarget: string | null;
+  hypnotistTarget: string | null;
+  journalistTarget1: string | null;
+  journalistTarget2: string | null;
+  thiefTarget: string | null;
+  lawyerTarget: string | null;
+  snitchTarget: string | null;
   submitted: Set<string>;
 }
 
@@ -68,6 +108,8 @@ export interface NightResult {
   silenced: SilenceEvent | null;
   suspicionBoard: Array<{ playerId: string; playerName: string; count: number }>;
   suspicionVoteBreakdown: VoteBreakdown[];
+  additionalEliminated: EliminationEvent[];
+  badmouthedPlayerId: string | null;
 }
 
 export interface GameRound {

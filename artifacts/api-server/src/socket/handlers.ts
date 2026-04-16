@@ -21,6 +21,8 @@ import {
   checkWinCondition,
   clearSilences,
   getDetectiveResult,
+  getLawyerResult,
+  getJournalistResult,
   getAlivePlayers,
   getMafiaPlayers,
 } from "../game/engine.js";
@@ -75,6 +77,9 @@ export function registerHandlers(io: Server, socket: Socket): void {
           roleId: null,
           isAlive: true,
           isSilenced: false,
+          isBlocked: false,
+          isSeduced: false,
+          hypnotizedBy: null,
           isConnected: true,
           isHost: true,
         };
@@ -149,8 +154,8 @@ export function registerHandlers(io: Server, socket: Socket): void {
           return;
         }
 
-        if (room.players.size >= 12) {
-          const msg = "Room is full (max 12 players)";
+        if (room.players.size >= 20) {
+          const msg = "Room is full (max 20 players)";
           sendError(socket, msg);
           if (callback) callback({ ok: false, error: msg });
           return;
@@ -177,6 +182,9 @@ export function registerHandlers(io: Server, socket: Socket): void {
           roleId: null,
           isAlive: true,
           isSilenced: false,
+          isBlocked: false,
+          isSeduced: false,
+          hypnotizedBy: null,
           isConnected: true,
           isHost: false,
         };
@@ -409,7 +417,7 @@ export function registerHandlers(io: Server, socket: Socket): void {
         broadcastRoomState(io, room);
       } else {
         player.isConnected = false;
-        player.socketId = undefined;
+        player.socketId = null;
       }
       socket.leave(room.code);
       socket.data.sessionId = undefined;
@@ -454,6 +462,9 @@ export function registerHandlers(io: Server, socket: Socket): void {
         p.roleId = null;
         p.isAlive = true;
         p.isSilenced = false;
+        p.isBlocked = false;
+        p.isSeduced = false;
+        p.hypnotizedBy = null;
       }
 
       room.phase = { type: "lobby" };
@@ -626,8 +637,8 @@ export function registerHandlers(io: Server, socket: Socket): void {
       }
 
       const playerCount = room.players.size;
-      if (playerCount < 6 || playerCount > 12) {
-        const msg = `Need 6-12 players, currently have ${playerCount}`;
+      if (playerCount < 6 || playerCount > 20) {
+        const msg = `Need 6-20 players, currently have ${playerCount}`;
         sendError(socket, msg);
         if (callback) callback({ ok: false, error: msg });
         return;
@@ -647,6 +658,9 @@ export function registerHandlers(io: Server, socket: Socket): void {
         p.roleId = shuffledRoles[i];
         p.isAlive = true;
         p.isSilenced = false;
+        p.isBlocked = false;
+        p.isSeduced = false;
+        p.hypnotizedBy = null;
       });
 
       room.phase = { type: "role-reveal" };
@@ -687,6 +701,8 @@ export function registerHandlers(io: Server, socket: Socket): void {
         suspicionVote?: string;
         roleAction?: string;
         mafiaKillVote?: string;
+        priestMode?: "kill" | "investigate";
+        journalistTarget2?: string;
       },
       callback?: (res: unknown) => void
     ) => {
@@ -744,10 +760,13 @@ export function registerHandlers(io: Server, socket: Socket): void {
         }
 
         if (data.roleAction !== undefined && role?.hasNightAction) {
-          if (
-            data.roleAction !== "abstain" &&
-            !aliveOthers.includes(data.roleAction)
-          ) {
+          const validRoleTarget =
+            data.roleAction === "abstain" ||
+            aliveOthers.includes(data.roleAction) ||
+            (role.id === "journalist" && getAlivePlayers(room).map((p) => p.id).includes(data.roleAction)) ||
+            (role.id === "vixen" && data.roleAction === player.id); // self-target normalised to abstain
+
+          if (!validRoleTarget) {
             const msg = "Invalid role action target (must be alive, non-self)";
             sendError(socket, msg);
             if (callback) callback({ ok: false, error: msg });
@@ -760,6 +779,44 @@ export function registerHandlers(io: Server, socket: Socket): void {
             actions.nurseTarget = data.roleAction;
           } else if (role.id === "godfather") {
             actions.godfatherSilenceTarget = data.roleAction;
+          } else if (role.id === "judge") {
+            actions.judgeTarget = data.roleAction;
+          } else if (role.id === "sheriff") {
+            actions.sheriffTarget = data.roleAction;
+          } else if (role.id === "bodyguard") {
+            actions.bodyguardTarget = data.roleAction;
+          } else if (role.id === "vixen") {
+            // Self-target treated as abstain per spec
+            actions.vixenTarget = data.roleAction === player.id ? "abstain" : data.roleAction;
+          } else if (role.id === "hypnotist") {
+            actions.hypnotistTarget = data.roleAction;
+          } else if (role.id === "journalist") {
+            // roleAction = first target, journalistTarget2 = second target
+            actions.journalistTarget1 = data.roleAction;
+            if (data.journalistTarget2 !== undefined) {
+              const allAlive = getAlivePlayers(room).map((p) => p.id);
+              if (
+                data.journalistTarget2 !== "abstain" &&
+                !allAlive.includes(data.journalistTarget2)
+              ) {
+                const msg = "Invalid journalist second target";
+                sendError(socket, msg);
+                if (callback) callback({ ok: false, error: msg });
+                return;
+              }
+              actions.journalistTarget2 = data.journalistTarget2;
+            }
+          } else if (role.id === "thief") {
+            actions.thiefTarget = data.roleAction;
+          } else if (role.id === "lawyer") {
+            actions.lawyerTarget = data.roleAction;
+          } else if (role.id === "snitch") {
+            actions.snitchTarget = data.roleAction;
+          } else if (role.id === "priest") {
+            actions.priestTarget = data.roleAction;
+            if (data.priestMode !== undefined) {
+              actions.priestMode = data.priestMode;
+            }
           }
         }
 
@@ -1112,16 +1169,17 @@ function resolveNight(io: Server, room: Room): void {
 
   const { round, actions } = room.phase;
 
+  const nightResult = resolveNightActions(room, actions);
+  const badmouthedPlayerId = nightResult.badmouthedPlayerId;
+
+  // Send private investigation results.
+  // NOTE: we do NOT gate on p.isAlive here so that actions submitted before
+  // elimination are still delivered even if the actor died during this same night.
   for (const p of room.players.values()) {
-    if (
-      p.roleId === "detective" &&
-      p.isAlive &&
-      actions.detectiveTarget &&
-      actions.detectiveTarget !== "abstain" &&
-      p.socketId &&
-      p.isConnected
-    ) {
-      const verdict = getDetectiveResult(room, actions.detectiveTarget);
+    if (!p.socketId || !p.isConnected) continue;
+
+    if (p.roleId === "detective" && actions.detectiveTarget && actions.detectiveTarget !== "abstain") {
+      const verdict = getDetectiveResult(room, actions.detectiveTarget, badmouthedPlayerId);
       const targetPlayer = room.players.get(actions.detectiveTarget);
       io.to(p.socketId).emit("detective:result", {
         targetId: actions.detectiveTarget,
@@ -1129,12 +1187,79 @@ function resolveNight(io: Server, room: Room): void {
         verdict,
       });
     }
+
+    if (p.roleId === "judge" && actions.judgeTarget && actions.judgeTarget !== "abstain") {
+      const verdict = getDetectiveResult(room, actions.judgeTarget, badmouthedPlayerId);
+      const targetPlayer = room.players.get(actions.judgeTarget);
+      io.to(p.socketId).emit("judge:result", {
+        targetId: actions.judgeTarget,
+        targetName: targetPlayer?.name ?? "Unknown",
+        verdict,
+      });
+    }
+
+    if (p.roleId === "lawyer" && actions.lawyerTarget && actions.lawyerTarget !== "abstain") {
+      const roleName = getLawyerResult(room, actions.lawyerTarget, badmouthedPlayerId);
+      const targetPlayer = room.players.get(actions.lawyerTarget);
+      io.to(p.socketId).emit("lawyer:result", {
+        targetId: actions.lawyerTarget,
+        targetName: targetPlayer?.name ?? "Unknown",
+        roleName,
+      });
+    }
+
+    if (p.roleId === "journalist" && actions.journalistTarget1 && actions.journalistTarget1 !== "abstain" && actions.journalistTarget2 && actions.journalistTarget2 !== "abstain") {
+      const sameTeam = getJournalistResult(room, actions.journalistTarget1, actions.journalistTarget2);
+      const t1 = room.players.get(actions.journalistTarget1);
+      const t2 = room.players.get(actions.journalistTarget2);
+      io.to(p.socketId).emit("journalist:result", {
+        target1Id: actions.journalistTarget1,
+        target1Name: t1?.name ?? "Unknown",
+        target2Id: actions.journalistTarget2,
+        target2Name: t2?.name ?? "Unknown",
+        sameTeam,
+      });
+    }
+
+    if (p.roleId === "priest" && actions.priestMode === "investigate" && actions.priestTarget && actions.priestTarget !== "abstain") {
+      const verdict = getDetectiveResult(room, actions.priestTarget, badmouthedPlayerId);
+      const targetPlayer = room.players.get(actions.priestTarget);
+      io.to(p.socketId).emit("priest:investigate:result", {
+        targetId: actions.priestTarget,
+        targetName: targetPlayer?.name ?? "Unknown",
+        verdict,
+      });
+    }
   }
 
-  const nightResult = resolveNightActions(room, actions);
+  // Priest-target notification: sent regardless of whether Priest survived the night.
+  // This ensures the investigated player is always informed the following day.
+  if (actions.priestMode === "investigate" && actions.priestTarget && actions.priestTarget !== "abstain") {
+    const investigatedPlayer = room.players.get(actions.priestTarget);
+    if (investigatedPlayer?.socketId && investigatedPlayer.isConnected) {
+      io.to(investigatedPlayer.socketId).emit("night:priest:investigated:you", {});
+    }
+  }
+
+  // Send day notifications for blocked/seduced/hypnotized players (delivered when day starts)
+  for (const p of room.players.values()) {
+    if (!p.socketId || !p.isConnected) continue;
+    if (p.isBlocked) {
+      io.to(p.socketId).emit("night:you:were:blocked", {});
+    }
+    if (p.isSeduced) {
+      io.to(p.socketId).emit("night:you:were:seduced", {});
+    }
+    if (p.hypnotizedBy) {
+      io.to(p.socketId).emit("night:you:were:hypnotized", {});
+    }
+  }
 
   if (nightResult.eliminated) {
     transferHostIfNeeded(room, nightResult.eliminated.playerId);
+  }
+  for (const extra of nightResult.additionalEliminated) {
+    transferHostIfNeeded(room, extra.playerId);
   }
 
   room.history.push({
@@ -1265,6 +1390,9 @@ function endGameAndReturnToLobby(io: Server, room: Room): void {
     player.roleId = null;
     player.isAlive = true;
     player.isSilenced = false;
+    player.isBlocked = false;
+    player.isSeduced = false;
+    player.hypnotizedBy = null;
   }
 
   room.phase = { type: "lobby" };

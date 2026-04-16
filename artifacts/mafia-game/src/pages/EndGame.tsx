@@ -7,6 +7,16 @@ const ROLE_LABELS: Record<RoleId, string> = {
   nurse: "Nurse",
   thug: "Thug",
   godfather: "Godfather",
+  priest: "Priest",
+  judge: "Judge",
+  sheriff: "Sheriff",
+  bodyguard: "Bodyguard",
+  vixen: "Vixen",
+  hypnotist: "Hypnotist",
+  journalist: "Journalist",
+  thief: "Thief",
+  lawyer: "Lawyer",
+  snitch: "Snitch",
 };
 
 const ROLE_FACTION: Record<RoleId, "civilian" | "mafia"> = {
@@ -15,6 +25,16 @@ const ROLE_FACTION: Record<RoleId, "civilian" | "mafia"> = {
   nurse: "civilian",
   thug: "mafia",
   godfather: "mafia",
+  priest: "civilian",
+  judge: "civilian",
+  sheriff: "civilian",
+  bodyguard: "civilian",
+  vixen: "civilian",
+  hypnotist: "civilian",
+  journalist: "civilian",
+  thief: "mafia",
+  lawyer: "mafia",
+  snitch: "mafia",
 };
 
 export function EndGame() {

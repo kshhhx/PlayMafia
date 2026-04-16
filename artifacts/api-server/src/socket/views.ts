@@ -1,4 +1,4 @@
-import type { Room, Player, RoleId, Spectator } from "../game/types.js";
+import type { Room, Player, RoleId, Spectator, DayVoteRound } from "../game/types.js";
 import { getRole } from "../game/roles.js";
 import { getAlivePlayers, getAliveMafia } from "../game/engine.js";
 
@@ -61,6 +61,7 @@ export interface RoomPublicState {
     count: number;
   }>;
   nightEliminated?: { playerName: string; roleId?: RoleId } | null;
+  additionalNightEliminated?: Array<{ playerName: string; roleId?: RoleId }>;
   nightSilenced?: { playerName: string } | null;
   dayVoteLabel?: string;
   dayVoteEligibleTargets?: string[];
@@ -101,6 +102,37 @@ function getSpectatorViews(room: Room): SpectatorView[] {
 
 function getPhaseString(room: Room): string {
   return room.phase.type;
+}
+
+function computeEffectiveVoteCounts(
+  room: Room,
+  vr: DayVoteRound
+): Record<string, number> {
+  const effectiveVotes: Record<string, string | "abstain"> = { ...vr.votes };
+
+  for (const player of room.players.values()) {
+    if (player.hypnotizedBy && vr.eligibleVoters.includes(player.id)) {
+      const hypnotist = room.players.get(player.hypnotizedBy);
+      if (hypnotist && vr.eligibleVoters.includes(hypnotist.id)) {
+        const hypnotistVote = effectiveVotes[hypnotist.id];
+        if (hypnotistVote !== undefined) {
+          effectiveVotes[player.id] = hypnotistVote;
+        }
+      } else {
+        effectiveVotes[player.id] = "abstain";
+      }
+    }
+  }
+
+  const counts: Record<string, number> = {};
+  for (const [voterId, targetId] of Object.entries(effectiveVotes)) {
+    if (targetId === "abstain") continue;
+    if (!vr.eligibleVoters.includes(voterId)) continue;
+    const voter = room.players.get(voterId);
+    const weight = voter?.roleId === "judge" ? 2 : 1;
+    counts[targetId] = (counts[targetId] ?? 0) + weight;
+  }
+  return counts;
 }
 
 export function buildRoleReveal(
@@ -177,6 +209,15 @@ export function buildPlayerRoomState(
     } else {
       base.nightEliminated = null;
     }
+    if (nr.additionalEliminated && nr.additionalEliminated.length > 0) {
+      base.additionalNightEliminated = nr.additionalEliminated.map((e) => {
+        const ep = room.players.get(e.playerId);
+        return {
+          playerName: e.playerName,
+          roleId: !room.mysteryMode ? (ep?.roleId ?? undefined) : undefined,
+        };
+      });
+    }
     base.nightSilenced = nr.silenced
       ? { playerName: nr.silenced.playerName }
       : null;
@@ -226,13 +267,7 @@ export function buildPlayerRoomState(
       vr.submitted.size === vr.eligibleVoters.length ||
       vr.result !== null
     ) {
-      const counts: Record<string, number> = {};
-      for (const [, targetId] of Object.entries(vr.votes)) {
-        if (targetId !== "abstain") {
-          counts[targetId] = (counts[targetId] ?? 0) + 1;
-        }
-      }
-      base.dayVoteResults = counts;
+      base.dayVoteResults = computeEffectiveVoteCounts(room, vr);
 
       if (!room.mysteryMode) {
         const breakdown: VoteBreakdownEntry[] = [];
@@ -314,6 +349,15 @@ export function buildSpectatorRoomState(room: Room): RoomPublicState {
     } else {
       base.nightEliminated = null;
     }
+    if (nr.additionalEliminated && nr.additionalEliminated.length > 0) {
+      base.additionalNightEliminated = nr.additionalEliminated.map((e) => {
+        const ep = room.players.get(e.playerId);
+        return {
+          playerName: e.playerName,
+          roleId: !room.mysteryMode ? (ep?.roleId ?? undefined) : undefined,
+        };
+      });
+    }
     base.nightSilenced = nr.silenced
       ? { playerName: nr.silenced.playerName }
       : null;
@@ -361,13 +405,7 @@ export function buildSpectatorRoomState(room: Room): RoomPublicState {
       vr.submitted.size === vr.eligibleVoters.length ||
       vr.result !== null
     ) {
-      const counts: Record<string, number> = {};
-      for (const [, targetId] of Object.entries(vr.votes)) {
-        if (targetId !== "abstain") {
-          counts[targetId] = (counts[targetId] ?? 0) + 1;
-        }
-      }
-      base.dayVoteResults = counts;
+      base.dayVoteResults = computeEffectiveVoteCounts(room, vr);
 
       if (!room.mysteryMode) {
         const breakdown: VoteBreakdownEntry[] = [];

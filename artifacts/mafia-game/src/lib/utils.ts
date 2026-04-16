@@ -12,6 +12,16 @@ const ROLE_DISPLAY_NAMES: Record<RoleId, string> = {
   nurse: "Nurse",
   thug: "Thug",
   godfather: "Godfather",
+  priest: "Priest",
+  judge: "Judge",
+  sheriff: "Sheriff",
+  bodyguard: "Bodyguard",
+  vixen: "Vixen",
+  hypnotist: "Hypnotist",
+  journalist: "Journalist",
+  thief: "Thief",
+  lawyer: "Lawyer",
+  snitch: "Snitch",
 };
 
 export function getRoleDisplayName(roleId: RoleId): string {

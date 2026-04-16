@@ -56,7 +56,7 @@ export function Home() {
             <span className="text-[hsl(35_15%_45%)] italic font-serif">The Game of Shadows</span>
           </div>
           <p className="text-[hsl(35_15%_45%)] text-sm font-serif italic">
-            6 to 12 players &bull; No moderator required
+            6 to 20 players &bull; No moderator required
           </p>
         </div>
 

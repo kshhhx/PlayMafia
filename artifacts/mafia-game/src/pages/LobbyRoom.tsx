@@ -31,7 +31,7 @@ export function LobbyRoom() {
 
   const isHost = roomState.hostId === playerId;
   const playerCount = roomState.players.length;
-  const canStart = playerCount >= 6 && playerCount <= 12;
+  const canStart = playerCount >= 6 && playerCount <= 20;
   const spectators = roomState.spectators ?? [];
 
   const joinUrl = `${window.location.origin}${import.meta.env.BASE_URL}join?code=${roomState.code}`.replace(/\/\//g, "/").replace(":/", "://");
@@ -90,7 +90,7 @@ export function LobbyRoom() {
               Players
             </span>
             <span className="noir-type text-xs text-[hsl(43_74%_49%/0.7)]">
-              {playerCount} / 12
+              {playerCount} / 20
             </span>
           </div>
 
@@ -240,10 +240,12 @@ export function LobbyRoom() {
               onClick={startGame}
               disabled={!canStart}
             >
-              {!canStart ? `Need ${6 - playerCount} more player${6 - playerCount !== 1 ? "s" : ""}` : "Start Game"}
+              {playerCount < 6
+                ? `Need ${6 - playerCount} more player${6 - playerCount !== 1 ? "s" : ""}`
+                : "Start Game"}
             </button>
             <p className="text-[hsl(35_15%_40%)] text-xs text-center">
-              Roles will be assigned automatically (6–12 players)
+              Roles will be assigned automatically (6–20 players)
             </p>
           </div>
         ) : (
