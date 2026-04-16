@@ -19,6 +19,24 @@ const ROLE_LABELS: Record<RoleId, string> = {
   snitch: "Snitch",
 };
 
+const ROLE_EMOJI: Record<RoleId, string> = {
+  bystander: "👤",
+  detective: "🔍",
+  nurse: "💉",
+  thug: "🔫",
+  godfather: "👑",
+  priest: "✝️",
+  judge: "⚖️",
+  sheriff: "⭐",
+  bodyguard: "🛡️",
+  vixen: "🦊",
+  hypnotist: "🌀",
+  journalist: "📰",
+  thief: "🗡️",
+  lawyer: "📜",
+  snitch: "🐀",
+};
+
 const ROLE_FACTION: Record<RoleId, "civilian" | "mafia"> = {
   bystander: "civilian",
   detective: "civilian",
@@ -81,6 +99,9 @@ export function EndGame() {
   const winners = playerResults.filter((p) => p.won);
   const losers = playerResults.filter((p) => !p.won);
 
+  const mafiaPlayers = playerResults.filter((p) => p.faction === "mafia");
+  const civilianPlayers = playerResults.filter((p) => p.faction === "civilian");
+
   return (
     <div className="min-h-screen bg-background flex flex-col items-center justify-center p-6">
       <div className="max-w-md w-full space-y-8 text-center">
@@ -102,6 +123,121 @@ export function EndGame() {
             {winnerFlavor}
           </p>
         </div>
+
+        {/* Role Reveal grid */}
+        {playerResults.length > 0 && (
+          <div className="noir-card p-5 space-y-5 text-left">
+            <div className="noir-type text-xs text-[hsl(43_74%_49%/0.6)] uppercase tracking-widest">
+              The Reveal
+            </div>
+
+            {/* Mafia section — shown first for dramatic effect */}
+            {mafiaPlayers.length > 0 && (
+              <div className="space-y-3">
+                <div className="flex items-center gap-2">
+                  <div className="h-px flex-1 bg-[hsl(0_65%_35%/0.3)]" />
+                  <span
+                    className="noir-type text-xs uppercase tracking-widest px-2"
+                    style={{ color: "hsl(0 65% 55%)" }}
+                  >
+                    The Mafia
+                  </span>
+                  <div className="h-px flex-1 bg-[hsl(0_65%_35%/0.3)]" />
+                </div>
+                <div className="grid grid-cols-2 gap-2">
+                  {mafiaPlayers.map((p) => (
+                    <div
+                      key={p.id}
+                      className="flex flex-col items-center gap-1 rounded-sm px-3 py-3 relative"
+                      style={{
+                        background: "hsl(0 65% 25% / 0.15)",
+                        border: `1px solid ${p.isMe ? "hsl(0 65% 50%)" : "hsl(0 65% 35% / 0.4)"}`,
+                        boxShadow: p.isMe ? "0 0 12px hsl(0 65% 40% / 0.3)" : undefined,
+                      }}
+                    >
+                      {p.isMe && (
+                        <span
+                          className="absolute top-1 right-1.5 text-[9px] noir-type uppercase tracking-widest"
+                          style={{ color: "hsl(0 65% 55%)" }}
+                        >
+                          you
+                        </span>
+                      )}
+                      <span className="text-2xl">{ROLE_EMOJI[p.role]}</span>
+                      <span
+                        className="noir-type text-[10px] uppercase tracking-widest"
+                        style={{ color: "hsl(0 65% 55%)" }}
+                      >
+                        {ROLE_LABELS[p.role] ?? p.role}
+                      </span>
+                      <span className="text-xs text-[hsl(35_15%_65%)] truncate max-w-full">
+                        {p.name}
+                      </span>
+                      {!p.isAlive && (
+                        <span className="text-[9px] text-[hsl(35_15%_35%)] noir-type uppercase tracking-widest">
+                          eliminated
+                        </span>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            {/* Civilian section */}
+            {civilianPlayers.length > 0 && (
+              <div className="space-y-3">
+                <div className="flex items-center gap-2">
+                  <div className="h-px flex-1 bg-[hsl(200_50%_45%/0.3)]" />
+                  <span
+                    className="noir-type text-xs uppercase tracking-widest px-2"
+                    style={{ color: "hsl(200 50% 60%)" }}
+                  >
+                    Civilians
+                  </span>
+                  <div className="h-px flex-1 bg-[hsl(200_50%_45%/0.3)]" />
+                </div>
+                <div className="grid grid-cols-2 gap-2">
+                  {civilianPlayers.map((p) => (
+                    <div
+                      key={p.id}
+                      className="flex flex-col items-center gap-1 rounded-sm px-3 py-3 relative"
+                      style={{
+                        background: "hsl(200 50% 30% / 0.1)",
+                        border: `1px solid ${p.isMe ? "hsl(200 50% 55%)" : "hsl(200 50% 40% / 0.3)"}`,
+                        boxShadow: p.isMe ? "0 0 12px hsl(200 50% 45% / 0.3)" : undefined,
+                      }}
+                    >
+                      {p.isMe && (
+                        <span
+                          className="absolute top-1 right-1.5 text-[9px] noir-type uppercase tracking-widest"
+                          style={{ color: "hsl(200 50% 60%)" }}
+                        >
+                          you
+                        </span>
+                      )}
+                      <span className="text-2xl">{ROLE_EMOJI[p.role]}</span>
+                      <span
+                        className="noir-type text-[10px] uppercase tracking-widest"
+                        style={{ color: "hsl(200 50% 60%)" }}
+                      >
+                        {ROLE_LABELS[p.role] ?? p.role}
+                      </span>
+                      <span className="text-xs text-[hsl(35_15%_65%)] truncate max-w-full">
+                        {p.name}
+                      </span>
+                      {!p.isAlive && (
+                        <span className="text-[9px] text-[hsl(35_15%_35%)] noir-type uppercase tracking-widest">
+                          eliminated
+                        </span>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+          </div>
+        )}
 
         {/* Per-player outcome summary */}
         {playerResults.length > 0 && (
