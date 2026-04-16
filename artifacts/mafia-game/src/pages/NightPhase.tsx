@@ -3,6 +3,7 @@ import { useGame } from "@/contexts/GameContext";
 import { HostControls } from "@/components/HostControls";
 import { GameTabs } from "@/components/GameTabs";
 import { RoleCard } from "@/components/RoleCard";
+import { RolesInPlay } from "@/components/RolesInPlay";
 import { PlayerList } from "@/components/PlayerList";
 import type { PlayerView } from "@/types";
 
@@ -127,6 +128,8 @@ export function NightPhase() {
         isHost={isHost}
         playerId={playerId}
         myRole={myRole}
+        activeRoles={roomState.activeRoles}
+        mysteryMode={roomState.mysteryMode}
       />
     );
   }
@@ -759,7 +762,14 @@ export function NightPhase() {
     </div>
   );
 
-  const identityContent = <RoleCard role={myRole} />;
+  const identityContent = (
+    <div className="space-y-4">
+      <RoleCard role={myRole} />
+      {!roomState.mysteryMode && roomState.activeRoles && roomState.activeRoles.length > 0 && (
+        <RolesInPlay activeRoles={roomState.activeRoles} />
+      )}
+    </div>
+  );
 
   return (
     <GameTabs
@@ -913,6 +923,8 @@ function DeadPlayerNightView({
   isHost,
   playerId,
   myRole,
+  activeRoles,
+  mysteryMode,
 }: {
   progress?: { submitted: number; total: number };
   round: number;
@@ -922,6 +934,8 @@ function DeadPlayerNightView({
   isHost: boolean;
   playerId: string | null;
   myRole: import("@/types").RoleRevealInfo;
+  activeRoles?: Array<{ roleId: import("@/types").RoleId; count: number }>;
+  mysteryMode?: boolean;
 }) {
   const header = (
     <>
@@ -995,13 +1009,22 @@ function DeadPlayerNightView({
     </div>
   );
 
+  const identityContent = (
+    <div className="space-y-4">
+      <RoleCard role={myRole} />
+      {!mysteryMode && activeRoles && activeRoles.length > 0 && (
+        <RolesInPlay activeRoles={activeRoles} />
+      )}
+    </div>
+  );
+
   return (
     <GameTabs
       defaultTab="announcements"
       header={header}
       announcements={announcementsContent}
       actions={actionsContent}
-      identity={<RoleCard role={myRole} />}
+      identity={identityContent}
       hostControls={isHost ? <HostControls phase="night" /> : null}
     />
   );

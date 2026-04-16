@@ -53,6 +53,7 @@ export interface RoomPublicState {
   mysteryMode: boolean;
   players: PlayerView[];
   spectators: SpectatorView[];
+  activeRoles?: Array<{ roleId: RoleId; count: number }>;
   nightProgress?: { submitted: number; total: number };
   dayVoteProgress?: { submitted: number; total: number };
   suspicionBoard?: Array<{
@@ -76,6 +77,16 @@ export interface RoomPublicState {
   gameHistory?: ChronicleEntry[];
   prevSuspicionVoteBreakdown?: VoteBreakdownEntry[];
   prevDayVoteBreakdown?: VoteBreakdownEntry[];
+}
+
+function computeActiveRoles(room: Room): Array<{ roleId: RoleId; count: number }> {
+  const counts = new Map<RoleId, number>();
+  for (const player of room.players.values()) {
+    if (player.roleId) {
+      counts.set(player.roleId, (counts.get(player.roleId) ?? 0) + 1);
+    }
+  }
+  return Array.from(counts.entries()).map(([roleId, count]) => ({ roleId, count }));
 }
 
 function getPlayerViews(
@@ -173,6 +184,7 @@ export function buildPlayerRoomState(
     mysteryMode: room.mysteryMode,
     players: getPlayerViews(room),
     spectators: getSpectatorViews(room),
+    ...(phase.type !== "lobby" && !room.mysteryMode ? { activeRoles: computeActiveRoles(room) } : {}),
   };
 
   if (phase.type === "night") {
@@ -320,6 +332,7 @@ export function buildSpectatorRoomState(room: Room): RoomPublicState {
     mysteryMode: room.mysteryMode,
     players: getPlayerViews(room),
     spectators: getSpectatorViews(room),
+    ...(phase.type !== "lobby" && !room.mysteryMode ? { activeRoles: computeActiveRoles(room) } : {}),
   };
 
   if (phase.type === "night") {

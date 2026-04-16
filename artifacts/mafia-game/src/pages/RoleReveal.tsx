@@ -1,9 +1,10 @@
 import { useEffect, useState } from "react";
 import { useGame } from "@/contexts/GameContext";
 import { RoleCard } from "@/components/RoleCard";
+import { RolesInPlay } from "@/components/RolesInPlay";
 
 export function RoleReveal() {
-  const { myRole } = useGame();
+  const { myRole, roomState } = useGame();
   const [secondsLeft, setSecondsLeft] = useState(5);
   const [revealed, setRevealed] = useState(false);
 
@@ -49,6 +50,16 @@ export function RoleReveal() {
         >
           <RoleCard role={myRole} />
         </div>
+
+        {/* Roles in play */}
+        {!roomState?.mysteryMode && roomState?.activeRoles && roomState.activeRoles.length > 0 && (
+          <div
+            className={`transition-all duration-700 delay-300 ${revealed ? "opacity-100 translate-y-0" : "opacity-0 translate-y-4"}`}
+            style={{ transitionProperty: "opacity, transform" }}
+          >
+            <RolesInPlay activeRoles={roomState.activeRoles} />
+          </div>
+        )}
 
         {/* Progress bar */}
         <div className="space-y-1">

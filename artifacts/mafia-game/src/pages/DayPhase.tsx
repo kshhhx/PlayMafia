@@ -2,6 +2,7 @@ import { useGame } from "@/contexts/GameContext";
 import { HostControls } from "@/components/HostControls";
 import { GameTabs } from "@/components/GameTabs";
 import { RoleCard } from "@/components/RoleCard";
+import { RolesInPlay } from "@/components/RolesInPlay";
 import { PlayerList } from "@/components/PlayerList";
 import { getRoleDisplayName } from "@/lib/utils";
 
@@ -340,7 +341,14 @@ export function DayPhase() {
     </div>
   );
 
-  const identityContent = myRole ? <RoleCard role={myRole} /> : (
+  const identityContent = myRole ? (
+    <div className="space-y-4">
+      <RoleCard role={myRole} />
+      {!roomState.mysteryMode && roomState.activeRoles && roomState.activeRoles.length > 0 && (
+        <RolesInPlay activeRoles={roomState.activeRoles} />
+      )}
+    </div>
+  ) : (
     <div className="noir-card p-4 text-center">
       <p className="text-[hsl(35_15%_45%)] text-sm">Role data unavailable — try rejoining.</p>
     </div>

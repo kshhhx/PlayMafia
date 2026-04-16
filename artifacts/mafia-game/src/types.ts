@@ -77,6 +77,7 @@ export interface RoomPublicState {
   players: PlayerView[];
   spectators: SpectatorView[];
 
+  activeRoles?: Array<{ roleId: RoleId; count: number }>;
   nightProgress?: { submitted: number; total: number };
   mafiaKillVotes?: Record<string, string>;
 
