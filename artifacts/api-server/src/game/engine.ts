@@ -143,16 +143,16 @@ export function resolveNightActions(
     }
   }
 
-  // Step 2: Vixen seduces — if Vixen is blocked, seduction is discarded.
+  // Step 2: Vixen seduces — if Vixen is blocked or seduced, seduction is discarded.
   // Thief > Vixen precedence: if both target the same player, block wins (no seduction).
   const vixenPlayer = alive.find((p) => p.roleId === "vixen");
-  const vixenIsBlocked = vixenPlayer?.isBlocked ?? false;
+  const vixenIsDisabled = (vixenPlayer?.isBlocked || vixenPlayer?.isSeduced) ?? false;
   const sameTarget =
     blockedPlayerId !== null &&
     blockedPlayerId !== "abstain" &&
     actions.vixenTarget === blockedPlayerId;
   const seducedPlayerId =
-    !vixenIsBlocked && !sameTarget && actions.vixenTarget && actions.vixenTarget !== "abstain"
+    !vixenIsDisabled && !sameTarget && actions.vixenTarget && actions.vixenTarget !== "abstain"
       ? actions.vixenTarget
       : null;
 
@@ -163,9 +163,14 @@ export function resolveNightActions(
     }
   }
 
-  // Between steps 2 and 3: if Thief was seduced, undo the block applied in step 1
+  // Between steps 2 and 3: if Thief was seduced OR blocked, undo the block applied in step 1
   const thiefPlayer = alive.find((p) => p.roleId === "thief");
-  if (thiefPlayer && thiefPlayer.isSeduced && blockedPlayerId && blockedPlayerId !== "abstain") {
+  if (
+    thiefPlayer &&
+    (thiefPlayer.isSeduced || thiefPlayer.isBlocked) &&
+    blockedPlayerId &&
+    blockedPlayerId !== "abstain"
+  ) {
     const wasBlockedPlayer = room.players.get(blockedPlayerId);
     if (wasBlockedPlayer) {
       wasBlockedPlayer.isBlocked = false;
@@ -239,6 +244,16 @@ export function resolveNightActions(
   const godfatherPlayer = alive.find((p) => p.roleId === "godfather");
   if (godfatherPlayer && (godfatherPlayer.isBlocked || godfatherPlayer.isSeduced)) {
     actions.godfatherSilenceTarget = null;
+  }
+
+  // Thief
+  if (thiefPlayer && (thiefPlayer.isBlocked || thiefPlayer.isSeduced)) {
+    actions.thiefTarget = null;
+  }
+
+  // Vixen
+  if (vixenPlayer && (vixenPlayer.isBlocked || vixenPlayer.isSeduced)) {
+    actions.vixenTarget = null;
   }
 
   // Step 4: Snitch badmouth registration (stored in actions.snitchTarget for use in investigation resolution)
