@@ -6,6 +6,7 @@ import {
   buildDayVoteRound,
   getAlivePlayers,
   checkWinCondition,
+  validateNightActionTarget,
 } from "../engine.js";
 import type { Room, Player, NightActions } from "../types.js";
 
@@ -618,5 +619,104 @@ describe("buildDayVoteRound – re-vote rounds", () => {
     expect(round.eligibleTargets).toEqual(tiedPlayers);
     expect(round.votes).toEqual({});
     expect(round.result).toBeNull();
+  });
+});
+
+// ─── validateNightActionTarget ────────────────────────────────────────────────
+
+describe("validateNightActionTarget", () => {
+  let actor: Player;
+  let aliveTarget: Player;
+  let deadTarget: Player;
+  let room: Room;
+
+  beforeEach(() => {
+    actor = makePlayer({ id: "actor", name: "Actor", roleId: "detective" });
+    aliveTarget = makePlayer({ id: "alive", name: "Alive", roleId: "bystander" });
+    deadTarget = makePlayer({ id: "dead", name: "Dead", roleId: "bystander", isAlive: false });
+    room = makeRoom([actor, aliveTarget, deadTarget], "actor");
+  });
+
+  it("accepts 'abstain' without any checks", () => {
+    const result = validateNightActionTarget(room, actor, "abstain");
+    expect(result.ok).toBe(true);
+  });
+
+  it("rejects a target ID not present in the room", () => {
+    const result = validateNightActionTarget(room, actor, "nonexistent-id");
+    expect(result.ok).toBe(false);
+    if (!result.ok) {
+      expect(result.error).toMatch(/not found/i);
+    }
+  });
+
+  it("rejects a dead player as a target", () => {
+    const result = validateNightActionTarget(room, actor, deadTarget.id);
+    expect(result.ok).toBe(false);
+    if (!result.ok) {
+      expect(result.error).toMatch(/not alive/i);
+    }
+  });
+
+  it("rejects self-targeting by default", () => {
+    const result = validateNightActionTarget(room, actor, actor.id);
+    expect(result.ok).toBe(false);
+    if (!result.ok) {
+      expect(result.error).toMatch(/yourself/i);
+    }
+  });
+
+  it("allows self-targeting when allowSelf is true", () => {
+    const result = validateNightActionTarget(room, actor, actor.id, { allowSelf: true });
+    expect(result.ok).toBe(true);
+  });
+
+  it("accepts a valid alive non-self target", () => {
+    const result = validateNightActionTarget(room, actor, aliveTarget.id);
+    expect(result.ok).toBe(true);
+  });
+
+  it("rejects a dead player even when allowSelf is true", () => {
+    const result = validateNightActionTarget(room, actor, deadTarget.id, { allowSelf: true });
+    expect(result.ok).toBe(false);
+    if (!result.ok) {
+      expect(result.error).toMatch(/not alive/i);
+    }
+  });
+
+  it("stale client cannot submit a suspicion vote for a dead player", () => {
+    const staleActor = makePlayer({ id: "stale", name: "Stale", roleId: "bystander" });
+    const deadVoteTarget = makePlayer({ id: "ghost", name: "Ghost", roleId: "thug", isAlive: false });
+    const r = makeRoom([staleActor, deadVoteTarget], "stale");
+
+    const result = validateNightActionTarget(r, staleActor, deadVoteTarget.id, { allowSelf: true });
+    expect(result.ok).toBe(false);
+    if (!result.ok) {
+      expect(result.error).toMatch(/not alive/i);
+    }
+  });
+
+  it("stale client cannot submit a mafia kill vote for a dead player", () => {
+    const mafiaActor = makePlayer({ id: "mafia", name: "Mafia", roleId: "thug" });
+    const deadCiv = makePlayer({ id: "deadciv", name: "DeadCiv", roleId: "bystander", isAlive: false });
+    const r = makeRoom([mafiaActor, deadCiv], "mafia");
+
+    const result = validateNightActionTarget(r, mafiaActor, deadCiv.id, { allowSelf: false });
+    expect(result.ok).toBe(false);
+    if (!result.ok) {
+      expect(result.error).toMatch(/not alive/i);
+    }
+  });
+
+  it("mafia member cannot vote to kill themselves", () => {
+    const mafiaActor = makePlayer({ id: "mafia", name: "Mafia", roleId: "thug" });
+    const civ = makePlayer({ id: "civ", name: "Civ", roleId: "bystander" });
+    const r = makeRoom([mafiaActor, civ], "mafia");
+
+    const result = validateNightActionTarget(r, mafiaActor, mafiaActor.id, { allowSelf: false });
+    expect(result.ok).toBe(false);
+    if (!result.ok) {
+      expect(result.error).toMatch(/yourself/i);
+    }
   });
 });

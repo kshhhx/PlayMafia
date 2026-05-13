@@ -25,6 +25,7 @@ import {
   getJournalistResult,
   getAlivePlayers,
   getMafiaPlayers,
+  validateNightActionTarget,
 } from "../game/engine.js";
 import { CLIENT_EVENTS, SERVER_EVENTS } from "../game/events.js";
 import { broadcastRoomState } from "./broadcast.js";
@@ -747,11 +748,9 @@ export function registerHandlers(io: Server, socket: Socket): void {
           .map((p) => p.id);
 
         if (data.suspicionVote !== undefined) {
-          if (
-            data.suspicionVote !== "abstain" &&
-            !room.players.has(data.suspicionVote)
-          ) {
-            const msg = "Invalid suspicion vote target";
+          const suspicionValidation = validateNightActionTarget(room, player, data.suspicionVote, { allowSelf: true });
+          if (!suspicionValidation.ok) {
+            const msg = `Invalid suspicion vote target: ${suspicionValidation.error}`;
             sendError(socket, msg);
             if (callback) callback({ ok: false, error: msg });
             return;
@@ -815,19 +814,21 @@ export function registerHandlers(io: Server, socket: Socket): void {
           } else if (role.id === "priest") {
             actions.priestTarget = data.roleAction;
             if (data.priestMode !== undefined) {
+              if (data.priestMode !== "kill" && data.priestMode !== "investigate") {
+                const msg = "Invalid priest mode: must be 'kill' or 'investigate'";
+                sendError(socket, msg);
+                if (callback) callback({ ok: false, error: msg });
+                return;
+              }
               actions.priestMode = data.priestMode;
             }
           }
         }
 
         if (data.mafiaKillVote !== undefined && role?.hasMafiaKillVote) {
-          const validKillTargets = getAlivePlayers(room).map((p) => p.id);
-
-          if (
-            data.mafiaKillVote !== "abstain" &&
-            !validKillTargets.includes(data.mafiaKillVote)
-          ) {
-            const msg = "Invalid kill vote target";
+          const killValidation = validateNightActionTarget(room, player, data.mafiaKillVote, { allowSelf: false });
+          if (!killValidation.ok) {
+            const msg = `Invalid kill vote target: ${killValidation.error}`;
             sendError(socket, msg);
             if (callback) callback({ ok: false, error: msg });
             return;

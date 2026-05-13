@@ -14,6 +14,30 @@ export function getAlivePlayers(room: Room): Player[] {
   return Array.from(room.players.values()).filter((p) => p.isAlive);
 }
 
+export function validateNightActionTarget(
+  room: Room,
+  actor: Player,
+  targetId: string,
+  options: { allowSelf?: boolean } = {}
+): { ok: true } | { ok: false; error: string } {
+  if (targetId === "abstain") return { ok: true };
+
+  const target = room.players.get(targetId);
+  if (!target) {
+    return { ok: false, error: "Target player not found in room" };
+  }
+
+  if (!target.isAlive) {
+    return { ok: false, error: "Target player is not alive" };
+  }
+
+  if (!options.allowSelf && targetId === actor.id) {
+    return { ok: false, error: "Cannot target yourself" };
+  }
+
+  return { ok: true };
+}
+
 export function getMafiaPlayers(room: Room): Player[] {
   return Array.from(room.players.values()).filter(
     (p) => p.roleId && getRole(p.roleId).faction === "mafia"
