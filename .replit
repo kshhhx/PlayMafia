@@ -36,10 +36,6 @@ args = "lint"
 
 [[workflows.workflow.tasks]]
 task = "workflow.run"
-args = "typecheck-frontend"
-
-[[workflows.workflow.tasks]]
-task = "workflow.run"
 args = "lint-frontend"
 
 [[workflows.workflow]]
@@ -58,12 +54,12 @@ args = "pnpm --filter @workspace/api-server test"
 name = "typecheck"
 author = "agent"
 
-[[workflows.workflow.tasks]]
-task = "shell.exec"
-args = "pnpm --filter @workspace/api-server typecheck"
-
 [workflows.workflow.metadata]
 isValidation = true
+
+[[workflows.workflow.tasks]]
+task = "shell.exec"
+args = "pnpm --filter @workspace/api-server typecheck && pnpm --filter @workspace/mafia-game typecheck"
 
 [[workflows.workflow]]
 name = "lint"
@@ -72,17 +68,6 @@ author = "agent"
 [[workflows.workflow.tasks]]
 task = "shell.exec"
 args = "pnpm --filter @workspace/api-server lint"
-
-[workflows.workflow.metadata]
-isValidation = true
-
-[[workflows.workflow]]
-name = "typecheck-frontend"
-author = "agent"
-
-[[workflows.workflow.tasks]]
-task = "shell.exec"
-args = "pnpm --filter @workspace/mafia-game typecheck"
 
 [workflows.workflow.metadata]
 isValidation = true
