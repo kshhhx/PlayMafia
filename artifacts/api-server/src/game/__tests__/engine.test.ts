@@ -1018,6 +1018,100 @@ describe("resolveNightActions – Detective blocked or seduced", () => {
   });
 });
 
+// ─── resolveNightActions: Nurse blocked or seduced ───────────────────────────
+
+describe("resolveNightActions – Nurse blocked or seduced", () => {
+  it("Nurse blocked by Thief → nurseTarget is nulled, mafia kill lands", () => {
+    const mafia = makePlayer({ id: "mafia", name: "Mafia", roleId: "thug" });
+    const thief = makePlayer({ id: "thief", name: "Thief", roleId: "thief" });
+    const nurse = makePlayer({ id: "nurse", name: "Nurse", roleId: "nurse" });
+    const target = makePlayer({ id: "target", name: "Target", roleId: "bystander" });
+    const room = makeRoom([mafia, thief, nurse, target], "target");
+
+    const actions = makeNightActions({
+      mafiaKillVotes: { [mafia.id]: target.id },
+      thiefTarget: nurse.id,
+      nurseTarget: target.id,
+    });
+
+    const result = resolveNightActions(room, actions);
+
+    expect(actions.nurseTarget).toBeNull();
+    expect(result.eliminated).not.toBeNull();
+    expect(result.eliminated!.playerId).toBe(target.id);
+    expect(target.isAlive).toBe(false);
+  });
+
+  it("Nurse seduced by Vixen → nurseTarget is nulled, mafia kill lands", () => {
+    const mafia = makePlayer({ id: "mafia", name: "Mafia", roleId: "thug" });
+    const vixen = makePlayer({ id: "vixen", name: "Vixen", roleId: "vixen" });
+    const nurse = makePlayer({ id: "nurse", name: "Nurse", roleId: "nurse" });
+    const target = makePlayer({ id: "target", name: "Target", roleId: "bystander" });
+    const room = makeRoom([mafia, vixen, nurse, target], "target");
+
+    const actions = makeNightActions({
+      mafiaKillVotes: { [mafia.id]: target.id },
+      vixenTarget: nurse.id,
+      nurseTarget: target.id,
+    });
+
+    const result = resolveNightActions(room, actions);
+
+    expect(actions.nurseTarget).toBeNull();
+    expect(result.eliminated).not.toBeNull();
+    expect(result.eliminated!.playerId).toBe(target.id);
+    expect(target.isAlive).toBe(false);
+  });
+});
+
+// ─── resolveNightActions: Bodyguard blocked or seduced ───────────────────────
+
+describe("resolveNightActions – Bodyguard blocked or seduced", () => {
+  it("Bodyguard blocked by Thief → bodyguardTarget is nulled, bodyguard does not sacrifice", () => {
+    const mafia = makePlayer({ id: "mafia", name: "Mafia", roleId: "thug" });
+    const thief = makePlayer({ id: "thief", name: "Thief", roleId: "thief" });
+    const bodyguard = makePlayer({ id: "bg", name: "Bodyguard", roleId: "bodyguard" });
+    const target = makePlayer({ id: "target", name: "Target", roleId: "bystander" });
+    const room = makeRoom([mafia, thief, bodyguard, target], "target");
+
+    const actions = makeNightActions({
+      mafiaKillVotes: { [mafia.id]: target.id },
+      thiefTarget: bodyguard.id,
+      bodyguardTarget: target.id,
+    });
+
+    const result = resolveNightActions(room, actions);
+
+    expect(actions.bodyguardTarget).toBeNull();
+    expect(result.eliminated).not.toBeNull();
+    expect(result.eliminated!.playerId).toBe(target.id);
+    expect(target.isAlive).toBe(false);
+    expect(bodyguard.isAlive).toBe(true);
+  });
+
+  it("Bodyguard seduced by Vixen → bodyguardTarget is nulled, bodyguard does not sacrifice", () => {
+    const mafia = makePlayer({ id: "mafia", name: "Mafia", roleId: "thug" });
+    const vixen = makePlayer({ id: "vixen", name: "Vixen", roleId: "vixen" });
+    const bodyguard = makePlayer({ id: "bg", name: "Bodyguard", roleId: "bodyguard" });
+    const target = makePlayer({ id: "target", name: "Target", roleId: "bystander" });
+    const room = makeRoom([mafia, vixen, bodyguard, target], "target");
+
+    const actions = makeNightActions({
+      mafiaKillVotes: { [mafia.id]: target.id },
+      vixenTarget: bodyguard.id,
+      bodyguardTarget: target.id,
+    });
+
+    const result = resolveNightActions(room, actions);
+
+    expect(actions.bodyguardTarget).toBeNull();
+    expect(result.eliminated).not.toBeNull();
+    expect(result.eliminated!.playerId).toBe(target.id);
+    expect(target.isAlive).toBe(false);
+    expect(bodyguard.isAlive).toBe(true);
+  });
+});
+
 // ─── resolveNightActions: Hypnotist blocked or seduced ───────────────────────
 
 describe("resolveNightActions – Hypnotist blocked or seduced", () => {
