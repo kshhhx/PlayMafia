@@ -1,4 +1,4 @@
-import { describe, it, expect, vi } from "vitest";
+import { describe, it, expect } from "vitest";
 import type { Server } from "socket.io";
 import { broadcastRoomState } from "../broadcast.js";
 import { transferHostIfNeeded } from "../handlers.js";

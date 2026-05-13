@@ -1,4 +1,4 @@
-import type { Room, Player, RoleId, Spectator, DayVoteRound } from "../game/types.js";
+import type { Room, Player, RoleId, DayVoteRound } from "../game/types.js";
 import { getRole } from "../game/roles.js";
 import { getAlivePlayers, getAliveMafia } from "../game/engine.js";
 
@@ -109,10 +109,6 @@ function getSpectatorViews(room: Room): SpectatorView[] {
     id: s.id,
     name: s.name,
   }));
-}
-
-function getPhaseString(room: Room): string {
-  return room.phase.type;
 }
 
 function computeEffectiveVoteCounts(

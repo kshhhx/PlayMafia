@@ -1,7 +1,7 @@
 import { describe, it, expect } from "vitest";
 import { buildNightActions, validateNightActionTarget, getAlivePlayers } from "../../game/engine.js";
 import { getRole } from "../../game/roles.js";
-import type { Room, Player, NightActions } from "../../game/types.js";
+import type { Room, Player } from "../../game/types.js";
 
 function makePlayer(overrides: Partial<Player> & { id: string; name: string }): Player {
   return {

@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeEach } from "vitest";
+import { describe, it, expect } from "vitest";
 import { ensureValidHost } from "../broadcast.js";
 import { buildNightActions } from "../../game/engine.js";
 import type { Room, Player } from "../../game/types.js";
