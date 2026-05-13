@@ -977,3 +977,85 @@ describe("Godfather silence → excluded from eligibleVoters in buildDayVoteRoun
     expect(victim.isSilenced).toBe(false);
   });
 });
+
+// ─── resolveNightActions: Detective blocked or seduced ───────────────────────
+
+describe("resolveNightActions – Detective blocked or seduced", () => {
+  it("Detective blocked by Thief → detectiveTarget is nulled, no investigation result", () => {
+    const mafia = makePlayer({ id: "mafia", name: "Mafia", roleId: "thug" });
+    const thief = makePlayer({ id: "thief", name: "Thief", roleId: "thief" });
+    const detective = makePlayer({ id: "det", name: "Detective", roleId: "detective" });
+    const suspect = makePlayer({ id: "suspect", name: "Suspect", roleId: "bystander" });
+    const room = makeRoom([mafia, thief, detective, suspect], "suspect");
+
+    const actions = makeNightActions({
+      mafiaKillVotes: { [mafia.id]: "abstain" },
+      thiefTarget: detective.id,
+      detectiveTarget: suspect.id,
+    });
+
+    resolveNightActions(room, actions);
+
+    expect(actions.detectiveTarget).toBeNull();
+  });
+
+  it("Detective seduced by Vixen → detectiveTarget is nulled, no investigation result", () => {
+    const mafia = makePlayer({ id: "mafia", name: "Mafia", roleId: "thug" });
+    const vixen = makePlayer({ id: "vixen", name: "Vixen", roleId: "vixen" });
+    const detective = makePlayer({ id: "det", name: "Detective", roleId: "detective" });
+    const suspect = makePlayer({ id: "suspect", name: "Suspect", roleId: "bystander" });
+    const room = makeRoom([mafia, vixen, detective, suspect], "suspect");
+
+    const actions = makeNightActions({
+      mafiaKillVotes: { [mafia.id]: "abstain" },
+      vixenTarget: detective.id,
+      detectiveTarget: suspect.id,
+    });
+
+    resolveNightActions(room, actions);
+
+    expect(actions.detectiveTarget).toBeNull();
+  });
+});
+
+// ─── resolveNightActions: Hypnotist blocked or seduced ───────────────────────
+
+describe("resolveNightActions – Hypnotist blocked or seduced", () => {
+  it("Hypnotist blocked by Thief → hypnotistTarget is nulled, target's hypnotizedBy is not set", () => {
+    const mafia = makePlayer({ id: "mafia", name: "Mafia", roleId: "thug" });
+    const thief = makePlayer({ id: "thief", name: "Thief", roleId: "thief" });
+    const hypnotist = makePlayer({ id: "hyp", name: "Hypnotist", roleId: "hypnotist" });
+    const victim = makePlayer({ id: "victim", name: "Victim", roleId: "bystander" });
+    const room = makeRoom([mafia, thief, hypnotist, victim], "victim");
+
+    const actions = makeNightActions({
+      mafiaKillVotes: { [mafia.id]: "abstain" },
+      thiefTarget: hypnotist.id,
+      hypnotistTarget: victim.id,
+    });
+
+    resolveNightActions(room, actions);
+
+    expect(actions.hypnotistTarget).toBeNull();
+    expect(victim.hypnotizedBy).toBeNull();
+  });
+
+  it("Hypnotist seduced by Vixen → hypnotistTarget is nulled, target's hypnotizedBy is not set", () => {
+    const mafia = makePlayer({ id: "mafia", name: "Mafia", roleId: "thug" });
+    const vixen = makePlayer({ id: "vixen", name: "Vixen", roleId: "vixen" });
+    const hypnotist = makePlayer({ id: "hyp", name: "Hypnotist", roleId: "hypnotist" });
+    const victim = makePlayer({ id: "victim", name: "Victim", roleId: "bystander" });
+    const room = makeRoom([mafia, vixen, hypnotist, victim], "victim");
+
+    const actions = makeNightActions({
+      mafiaKillVotes: { [mafia.id]: "abstain" },
+      vixenTarget: hypnotist.id,
+      hypnotistTarget: victim.id,
+    });
+
+    resolveNightActions(room, actions);
+
+    expect(actions.hypnotistTarget).toBeNull();
+    expect(victim.hypnotizedBy).toBeNull();
+  });
+});
