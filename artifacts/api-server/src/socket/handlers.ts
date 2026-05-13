@@ -36,7 +36,7 @@ function sendError(socket: Socket, message: string): void {
   socket.emit(SERVER_EVENTS.ROOM_ERROR, { message });
 }
 
-function transferHostIfNeeded(room: Room, eliminatedPlayerId: string): string | null {
+export function transferHostIfNeeded(room: Room, eliminatedPlayerId: string): string | null {
   if (room.hostId !== eliminatedPlayerId) return null;
   const candidates = getAlivePlayers(room).filter((p) => p.id !== eliminatedPlayerId);
   if (candidates.length === 0) return null;

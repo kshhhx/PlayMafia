@@ -5,7 +5,7 @@ import { SERVER_EVENTS } from "../game/events.js";
 import { getAlivePlayers } from "../game/engine.js";
 import { logger } from "../lib/logger.js";
 
-function ensureValidHost(room: Room): void {
+export function ensureValidHost(room: Room): void {
   if (room.phase.type === "lobby" || room.phase.type === "end") return;
   const currentHost = room.players.get(room.hostId);
   if (currentHost && currentHost.isAlive) return;
