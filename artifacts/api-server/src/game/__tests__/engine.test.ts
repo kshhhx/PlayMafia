@@ -5,6 +5,7 @@ import {
   buildNightActions,
   buildDayVoteRound,
   getAlivePlayers,
+  checkWinCondition,
 } from "../engine.js";
 import type { Room, Player, NightActions } from "../types.js";
 
@@ -321,5 +322,301 @@ describe("resolveDayVote – day vote", () => {
 
     expect(result.result).toBe("consensus");
     expect(result.eliminated).toBeNull();
+  });
+});
+
+// ─── checkWinCondition ────────────────────────────────────────────────────────
+
+describe("checkWinCondition", () => {
+  it("returns 'civilian' when all mafia are dead", () => {
+    const mafia = makePlayer({ id: "m1", name: "Mafia", roleId: "thug", isAlive: false });
+    const civ1 = makePlayer({ id: "c1", name: "Civ1", roleId: "bystander" });
+    const civ2 = makePlayer({ id: "c2", name: "Civ2", roleId: "bystander" });
+    const room = makeRoom([mafia, civ1, civ2], "c1");
+    expect(checkWinCondition(room)).toBe("civilian");
+  });
+
+  it("returns 'mafia' when mafia count equals civilian count", () => {
+    const mafia = makePlayer({ id: "m1", name: "Mafia", roleId: "thug" });
+    const civ = makePlayer({ id: "c1", name: "Civ1", roleId: "bystander" });
+    const room = makeRoom([mafia, civ], "c1");
+    expect(checkWinCondition(room)).toBe("mafia");
+  });
+
+  it("returns 'mafia' when mafia outnumber civilians", () => {
+    const m1 = makePlayer({ id: "m1", name: "Mafia1", roleId: "thug" });
+    const m2 = makePlayer({ id: "m2", name: "Mafia2", roleId: "godfather" });
+    const civ = makePlayer({ id: "c1", name: "Civ1", roleId: "bystander" });
+    const room = makeRoom([m1, m2, civ], "c1");
+    expect(checkWinCondition(room)).toBe("mafia");
+  });
+
+  it("returns null when game is still ongoing (civilians outnumber mafia)", () => {
+    const mafia = makePlayer({ id: "m1", name: "Mafia", roleId: "thug" });
+    const civ1 = makePlayer({ id: "c1", name: "Civ1", roleId: "bystander" });
+    const civ2 = makePlayer({ id: "c2", name: "Civ2", roleId: "bystander" });
+    const room = makeRoom([mafia, civ1, civ2], "c1");
+    expect(checkWinCondition(room)).toBeNull();
+  });
+
+  it("dead civilians do not count toward civilian total", () => {
+    const mafia = makePlayer({ id: "m1", name: "Mafia", roleId: "thug" });
+    const civ1 = makePlayer({ id: "c1", name: "Civ1", roleId: "bystander" });
+    const civ2 = makePlayer({ id: "c2", name: "Civ2", roleId: "bystander", isAlive: false });
+    const room = makeRoom([mafia, civ1, civ2], "c1");
+    // 1 alive mafia, 1 alive civilian → mafia wins (>=)
+    expect(checkWinCondition(room)).toBe("mafia");
+  });
+});
+
+// ─── Night action ordering: Thief block → Vixen seduce ───────────────────────
+
+describe("resolveNightActions – Thief block → Vixen seduce ordering", () => {
+  it("Thief blocks Vixen → Vixen's seduce is discarded", () => {
+    const mafia = makePlayer({ id: "m1", name: "Mafia", roleId: "thug" });
+    const thief = makePlayer({ id: "thief", name: "Thief", roleId: "thief" });
+    const vixen = makePlayer({ id: "vixen", name: "Vixen", roleId: "vixen" });
+    const target = makePlayer({ id: "target", name: "Target", roleId: "bystander" });
+    const room = makeRoom([mafia, thief, vixen, target], "target");
+
+    const actions = makeNightActions({
+      mafiaKillVotes: { [mafia.id]: target.id },
+      thiefTarget: vixen.id,
+      vixenTarget: target.id,
+    });
+
+    resolveNightActions(room, actions);
+
+    // Vixen is blocked so target should NOT be seduced
+    expect(target.isSeduced).toBe(false);
+    // target is not immune from mafia kill
+    expect(target.isAlive).toBe(false);
+  });
+
+  it("Vixen seduces Thief → block on Thief's target is undone", () => {
+    const mafia = makePlayer({ id: "m1", name: "Mafia", roleId: "thug" });
+    const thief = makePlayer({ id: "thief", name: "Thief", roleId: "thief" });
+    const vixen = makePlayer({ id: "vixen", name: "Vixen", roleId: "vixen" });
+    const nurse = makePlayer({ id: "nurse", name: "Nurse", roleId: "nurse" });
+    const victim = makePlayer({ id: "victim", name: "Victim", roleId: "bystander" });
+    const room = makeRoom([mafia, thief, vixen, nurse, victim], "victim");
+
+    // Thief tries to block nurse, but Vixen seduces Thief → block is undone → nurse protects victim
+    const actions = makeNightActions({
+      mafiaKillVotes: { [mafia.id]: victim.id },
+      thiefTarget: nurse.id,
+      vixenTarget: thief.id,
+      nurseTarget: victim.id,
+    });
+
+    resolveNightActions(room, actions);
+
+    // The thief was seduced so the block on nurse is undone → nurse protect victim survives
+    expect(victim.isAlive).toBe(true);
+  });
+
+  it("seduced target is immune to mafia kill", () => {
+    const mafia = makePlayer({ id: "m1", name: "Mafia", roleId: "thug" });
+    const vixen = makePlayer({ id: "vixen", name: "Vixen", roleId: "vixen" });
+    const target = makePlayer({ id: "target", name: "Target", roleId: "bystander" });
+    const room = makeRoom([mafia, vixen, target], "target");
+
+    const actions = makeNightActions({
+      mafiaKillVotes: { [mafia.id]: target.id },
+      vixenTarget: target.id,
+    });
+
+    const result = resolveNightActions(room, actions);
+
+    expect(target.isAlive).toBe(true);
+    expect(result.eliminated).toBeNull();
+  });
+});
+
+// ─── Night action ordering: Nurse takes precedence over Bodyguard ─────────────
+
+describe("resolveNightActions – Nurse vs Bodyguard precedence", () => {
+  it("nurse protection takes precedence: target survives and bodyguard does not die", () => {
+    const mafia = makePlayer({ id: "m1", name: "Mafia", roleId: "thug" });
+    const nurse = makePlayer({ id: "nurse", name: "Nurse", roleId: "nurse" });
+    const bodyguard = makePlayer({ id: "bg", name: "Bodyguard", roleId: "bodyguard" });
+    const target = makePlayer({ id: "target", name: "Target", roleId: "bystander" });
+    const room = makeRoom([mafia, nurse, bodyguard, target], "target");
+
+    const actions = makeNightActions({
+      mafiaKillVotes: { [mafia.id]: target.id },
+      nurseTarget: target.id,
+      bodyguardTarget: target.id,
+    });
+
+    const result = resolveNightActions(room, actions);
+
+    // Nurse takes precedence → nobody dies
+    expect(result.eliminated).toBeNull();
+    expect(target.isAlive).toBe(true);
+    expect(bodyguard.isAlive).toBe(true);
+  });
+});
+
+// ─── resolveDayVote: Judge double-vote ───────────────────────────────────────
+
+describe("resolveDayVote – Judge double-vote", () => {
+  it("Judge's vote counts as 2 and can break a tie", () => {
+    const judge = makePlayer({ id: "judge", name: "Judge", roleId: "judge" });
+    const playerA = makePlayer({ id: "pA", name: "PlayerA", roleId: "bystander" });
+    const playerB = makePlayer({ id: "pB", name: "PlayerB", roleId: "thug" });
+    const room = makeRoom([judge, playerA, playerB], "judge");
+    room.phase = { type: "day", round: 1, nightResult: { eliminated: null, silenced: null, suspicionBoard: [], suspicionVoteBreakdown: [], additionalEliminated: [], badmouthedPlayerId: null } };
+
+    const voteRound = buildDayVoteRound(room, 1, [playerA.id, playerB.id]);
+    // playerA votes for playerB, playerB votes for playerA (1 each), Judge votes for playerB → playerB gets 3, playerA gets 1
+    voteRound.votes = {
+      [judge.id]: playerB.id,
+      [playerA.id]: playerB.id,
+      [playerB.id]: playerA.id,
+    };
+
+    const result = resolveDayVote(room, voteRound);
+
+    expect(result.result).toBe("consensus");
+    expect(result.eliminated).toBe(playerB.id);
+    expect(playerB.isAlive).toBe(false);
+  });
+
+  it("Judge double-vote alone can eliminate a target", () => {
+    const judge = makePlayer({ id: "judge", name: "Judge", roleId: "judge" });
+    const target = makePlayer({ id: "target", name: "Target", roleId: "thug" });
+    const room = makeRoom([judge, target], "judge");
+    room.phase = { type: "day", round: 1, nightResult: { eliminated: null, silenced: null, suspicionBoard: [], suspicionVoteBreakdown: [], additionalEliminated: [], badmouthedPlayerId: null } };
+
+    const voteRound = buildDayVoteRound(room, 1, [target.id]);
+    voteRound.votes = {
+      [judge.id]: target.id,
+      [target.id]: "abstain",
+    };
+
+    const result = resolveDayVote(room, voteRound);
+
+    expect(result.result).toBe("consensus");
+    expect(result.eliminated).toBe(target.id);
+    expect(target.isAlive).toBe(false);
+  });
+});
+
+// ─── resolveDayVote: Hypnotist mirroring ─────────────────────────────────────
+
+describe("resolveDayVote – Hypnotist mirroring", () => {
+  it("hypnotized player's vote mirrors the hypnotist's vote", () => {
+    const hypnotist = makePlayer({ id: "hyp", name: "Hypnotist", roleId: "hypnotist" });
+    const victim = makePlayer({ id: "vic", name: "Victim", roleId: "bystander", hypnotizedBy: "hyp" });
+    const target = makePlayer({ id: "target", name: "Target", roleId: "thug" });
+    const room = makeRoom([hypnotist, victim, target], "hypnotist");
+    room.phase = { type: "day", round: 1, nightResult: { eliminated: null, silenced: null, suspicionBoard: [], suspicionVoteBreakdown: [], additionalEliminated: [], badmouthedPlayerId: null } };
+
+    const voteRound = buildDayVoteRound(room, 1, [target.id, hypnotist.id]);
+    // Hypnotist votes for target; victim also votes for target (mirrored) → target gets 2 votes
+    voteRound.votes = {
+      [hypnotist.id]: target.id,
+      [victim.id]: hypnotist.id, // victim's actual vote is overridden
+      [target.id]: hypnotist.id,
+    };
+
+    const result = resolveDayVote(room, voteRound);
+
+    // target gets 2 (hyp + mirrored victim), hypnotist gets 1 (target) → target eliminated
+    expect(result.result).toBe("consensus");
+    expect(result.eliminated).toBe(target.id);
+  });
+
+  it("hypnotized player abstains if hypnotist is not an eligible voter", () => {
+    // Hypnotist is silenced → not an eligible voter
+    const hypnotist = makePlayer({ id: "hyp", name: "Hypnotist", roleId: "hypnotist", isSilenced: true });
+    // victim is hypnotized by hyp; their vote will be forced to abstain because hyp is ineligible
+    const victim = makePlayer({ id: "vic", name: "Victim", roleId: "bystander", hypnotizedBy: "hyp" });
+    const playerA = makePlayer({ id: "pA", name: "PlayerA", roleId: "thug" });
+    const playerB = makePlayer({ id: "pB", name: "PlayerB", roleId: "bystander" });
+    const room = makeRoom([hypnotist, victim, playerA, playerB], "pA");
+    room.phase = { type: "day", round: 1, nightResult: { eliminated: null, silenced: null, suspicionBoard: [], suspicionVoteBreakdown: [], additionalEliminated: [], badmouthedPlayerId: null } };
+
+    // Build round — silenced hypnotist is excluded from eligibleVoters
+    const voteRound = buildDayVoteRound(room, 1, [playerA.id, playerB.id]);
+    // Without override: victim votes playerA → playerA gets 2 (victim + playerB), playerB gets 1 → playerA eliminated
+    // With override:    victim abstains   → playerA gets 1 (playerB), playerB gets 1 (playerA) → tie
+    voteRound.votes = {
+      [victim.id]: playerA.id, // overridden to abstain because hyp is ineligible
+      [playerA.id]: playerB.id,
+      [playerB.id]: playerA.id,
+    };
+
+    const result = resolveDayVote(room, voteRound);
+
+    // victim's vote is forced to abstain → playerA and playerB each get 1 vote → tie
+    expect(result.result).toBe("tie");
+    expect(result.eliminated).toBeNull();
+    expect(result.tied).toHaveLength(2);
+  });
+});
+
+// ─── buildDayVoteRound: re-vote rounds ───────────────────────────────────────
+
+describe("buildDayVoteRound – re-vote rounds", () => {
+  it("roundNumber=1 produces label 'Day Vote'", () => {
+    const p1 = makePlayer({ id: "p1", name: "P1", roleId: "bystander" });
+    const p2 = makePlayer({ id: "p2", name: "P2", roleId: "thug" });
+    const room = makeRoom([p1, p2], "p1");
+
+    const round = buildDayVoteRound(room, 1, [p1.id, p2.id]);
+
+    expect(round.label).toBe("Day Vote");
+    expect(round.roundNumber).toBe(1);
+  });
+
+  it("roundNumber=2 produces label 'Re-vote 1'", () => {
+    const p1 = makePlayer({ id: "p1", name: "P1", roleId: "bystander" });
+    const p2 = makePlayer({ id: "p2", name: "P2", roleId: "thug" });
+    const room = makeRoom([p1, p2], "p1");
+
+    const round = buildDayVoteRound(room, 2, [p1.id, p2.id]);
+
+    expect(round.label).toBe("Re-vote 1");
+    expect(round.roundNumber).toBe(2);
+  });
+
+  it("roundNumber=3 produces label 'Re-vote 2'", () => {
+    const p1 = makePlayer({ id: "p1", name: "P1", roleId: "bystander" });
+    const p2 = makePlayer({ id: "p2", name: "P2", roleId: "thug" });
+    const room = makeRoom([p1, p2], "p1");
+
+    const round = buildDayVoteRound(room, 3, [p1.id]);
+
+    expect(round.label).toBe("Re-vote 2");
+    expect(round.roundNumber).toBe(3);
+  });
+
+  it("re-vote round only includes alive, non-silenced players as eligible voters", () => {
+    const p1 = makePlayer({ id: "p1", name: "P1", roleId: "bystander" });
+    const p2 = makePlayer({ id: "p2", name: "P2", roleId: "thug", isSilenced: true });
+    const p3 = makePlayer({ id: "p3", name: "P3", roleId: "bystander", isAlive: false });
+    const room = makeRoom([p1, p2, p3], "p1");
+
+    const round = buildDayVoteRound(room, 2, [p1.id, p2.id]);
+
+    expect(round.eligibleVoters).toContain(p1.id);
+    expect(round.eligibleVoters).not.toContain(p2.id); // silenced
+    expect(round.eligibleVoters).not.toContain(p3.id); // dead
+  });
+
+  it("re-vote round uses the provided eligibleTargets (tied players)", () => {
+    const p1 = makePlayer({ id: "p1", name: "P1", roleId: "bystander" });
+    const p2 = makePlayer({ id: "p2", name: "P2", roleId: "thug" });
+    const p3 = makePlayer({ id: "p3", name: "P3", roleId: "bystander" });
+    const room = makeRoom([p1, p2, p3], "p1");
+
+    const tiedPlayers = [p2.id, p3.id];
+    const round = buildDayVoteRound(room, 2, tiedPlayers);
+
+    expect(round.eligibleTargets).toEqual(tiedPlayers);
+    expect(round.votes).toEqual({});
+    expect(round.result).toBeNull();
   });
 });
