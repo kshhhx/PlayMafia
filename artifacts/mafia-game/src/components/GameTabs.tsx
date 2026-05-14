@@ -49,7 +49,7 @@ export function GameTabs({
             <button
               key={tab}
               className={`game-tab ${displayTab === tab ? "game-tab-active" : ""}`}
-              onClick={() => { if (!forceTab) setActiveTab(tab); }}
+              onClick={() => { if (!forceTab && tab !== activeTab) setActiveTab(tab); }}
             >
               {TAB_LABELS[tab]}
             </button>

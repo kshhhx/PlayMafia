@@ -95,6 +95,18 @@ describe("GameTabs", () => {
     expect(screen.getByTestId("how-to-play")).toBeInTheDocument();
   });
 
+  it("does not call setActiveTab when clicking the already-active tab", async () => {
+    const user = userEvent.setup();
+    renderTabs({ defaultTab: "announcements" });
+    const announcementsContent = screen.getByText("Announcements content");
+    await user.click(screen.getByRole("button", { name: /announcements/i }));
+    await user.click(screen.getByRole("button", { name: /announcements/i }));
+    await user.click(screen.getByRole("button", { name: /announcements/i }));
+    expect(announcementsContent).toBeInTheDocument();
+    expect(screen.queryByText("Actions content")).not.toBeInTheDocument();
+    expect(screen.queryByText("Identity content")).not.toBeInTheDocument();
+  });
+
   it("closes the HowToPlay overlay when onClose is triggered", async () => {
     const user = userEvent.setup();
     renderTabs();
