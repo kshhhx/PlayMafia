@@ -76,12 +76,12 @@ args = "pnpm --filter @workspace/api-server lint; ec1=$?; pnpm --filter @workspa
 name = "check-all"
 author = "agent"
 
-[[workflows.workflow.tasks]]
-task = "shell.exec"
-args = "pnpm --filter @workspace/api-server lint && pnpm --filter @workspace/mafia-game lint && pnpm --filter @workspace/api-server typecheck && pnpm --filter @workspace/mafia-game typecheck"
-
 [workflows.workflow.metadata]
 isValidation = true
+
+[[workflows.workflow.tasks]]
+task = "shell.exec"
+args = "pnpm --filter @workspace/api-server lint; ec1=$?; pnpm --filter @workspace/mafia-game lint; ec2=$?; pnpm --filter @workspace/api-server typecheck; ec3=$?; pnpm --filter @workspace/mafia-game typecheck; ec4=$?; pnpm --filter @workspace/api-server test; ec5=$?; pnpm --filter @workspace/mafia-game test; ec6=$?; [ $((ec1 + ec2 + ec3 + ec4 + ec5 + ec6)) -eq 0 ] || exit 1"
 
 [agent]
 stack = "PNPM_WORKSPACE"
