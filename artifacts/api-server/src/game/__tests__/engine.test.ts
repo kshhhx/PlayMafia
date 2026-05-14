@@ -832,6 +832,52 @@ describe("resolveNightActions – Priest blocked or seduced", () => {
     expect(result.additionalEliminated).toHaveLength(0);
     expect(target.isAlive).toBe(true);
   });
+
+  it("Priest blocked by Thief in investigate mode → priestTarget and priestMode are nulled", () => {
+    const mafia = makePlayer({ id: "mafia", name: "Mafia", roleId: "thug" });
+    const thief = makePlayer({ id: "thief", name: "Thief", roleId: "thief" });
+    const priest = makePlayer({ id: "priest", name: "Priest", roleId: "priest" });
+    const target = makePlayer({ id: "target", name: "Target", roleId: "bystander" });
+    const room = makeRoom([mafia, thief, priest, target], "target");
+
+    const actions = makeNightActions({
+      mafiaKillVotes: { [mafia.id]: "abstain" },
+      thiefTarget: priest.id,
+      priestTarget: target.id,
+      priestMode: "investigate",
+    });
+
+    const result = resolveNightActions(room, actions);
+
+    expect(actions.priestTarget).toBeNull();
+    expect(actions.priestMode).toBeNull();
+    expect(result.eliminated).toBeNull();
+    expect(result.additionalEliminated).toHaveLength(0);
+    expect(target.isAlive).toBe(true);
+  });
+
+  it("Priest seduced by Vixen in investigate mode → priestTarget and priestMode are nulled", () => {
+    const mafia = makePlayer({ id: "mafia", name: "Mafia", roleId: "thug" });
+    const vixen = makePlayer({ id: "vixen", name: "Vixen", roleId: "vixen" });
+    const priest = makePlayer({ id: "priest", name: "Priest", roleId: "priest" });
+    const target = makePlayer({ id: "target", name: "Target", roleId: "bystander" });
+    const room = makeRoom([mafia, vixen, priest, target], "target");
+
+    const actions = makeNightActions({
+      mafiaKillVotes: { [mafia.id]: "abstain" },
+      vixenTarget: priest.id,
+      priestTarget: target.id,
+      priestMode: "investigate",
+    });
+
+    const result = resolveNightActions(room, actions);
+
+    expect(actions.priestTarget).toBeNull();
+    expect(actions.priestMode).toBeNull();
+    expect(result.eliminated).toBeNull();
+    expect(result.additionalEliminated).toHaveLength(0);
+    expect(target.isAlive).toBe(true);
+  });
 });
 
 // ─── resolveNightActions: Sheriff blocked/seduced ────────────────────────────
