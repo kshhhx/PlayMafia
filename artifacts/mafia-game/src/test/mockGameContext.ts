@@ -1,0 +1,75 @@
+import type { RoomPublicState, RoleRevealInfo } from "@/types";
+
+export const mockPlayer = (overrides: Partial<RoomPublicState["players"][number]> = {}) => ({
+  id: "player-1",
+  name: "Alice",
+  isAlive: true,
+  isSilenced: false,
+  isConnected: true,
+  isHost: false,
+  ...overrides,
+});
+
+export const mockRoomState = (overrides: Partial<RoomPublicState> = {}): RoomPublicState => ({
+  code: "ABC123",
+  hostId: "host-1",
+  phase: "lobby",
+  round: null,
+  paused: false,
+  mysteryMode: false,
+  players: [
+    mockPlayer({ id: "host-1", name: "Host", isHost: true }),
+    mockPlayer({ id: "player-1", name: "Alice" }),
+    mockPlayer({ id: "player-2", name: "Bob" }),
+    mockPlayer({ id: "player-3", name: "Carol" }),
+    mockPlayer({ id: "player-4", name: "Dave" }),
+    mockPlayer({ id: "player-5", name: "Eve" }),
+  ],
+  spectators: [],
+  ...overrides,
+});
+
+export const mockRole = (overrides: Partial<RoleRevealInfo> = {}): RoleRevealInfo => ({
+  roleId: "bystander",
+  roleName: "Bystander",
+  roleDescription: "A regular townsperson with no special ability.",
+  faction: "civilian",
+  mafiaTeammates: null,
+  ...overrides,
+});
+
+export const makeGameContextValue = (overrides: Record<string, unknown> = {}) => ({
+  connected: true,
+  sessionId: "session-1",
+  playerId: "player-1",
+  roomCode: "ABC123",
+  roomState: mockRoomState(),
+  myRole: null,
+  detectiveResults: [],
+  judgeResults: [],
+  lawyerResults: [],
+  journalistResults: [],
+  priestInvestigateResults: [],
+  privateNotifications: [],
+  error: null,
+  revoteNotice: null,
+  isSpectator: false,
+  spectatorName: null,
+  justBecameHost: false,
+  clearError: () => {},
+  createRoom: async () => ({ ok: true }),
+  joinRoom: async () => ({ ok: true }),
+  spectateRoom: async () => ({ ok: true }),
+  startGame: () => {},
+  submitNightAction: () => {},
+  startDayVote: () => {},
+  submitDayVote: () => {},
+  pauseGame: () => {},
+  resumeGame: () => {},
+  endGame: () => {},
+  leaveRoom: () => {},
+  restartGame: () => {},
+  kickPlayer: () => {},
+  setMysteryMode: () => {},
+  ...overrides,
+});
