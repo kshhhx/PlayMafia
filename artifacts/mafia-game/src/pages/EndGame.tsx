@@ -87,7 +87,7 @@ export function EndGame() {
       (!isMafiaWin && faction === "civilian");
     return {
       id: pid,
-      name: player?.name ?? pid,
+      name: player?.name ?? "Unknown Player",
       isAlive: player?.isAlive ?? false,
       role: role as RoleId,
       faction,

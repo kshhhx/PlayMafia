@@ -175,6 +175,28 @@ describe("EndGame", () => {
     expect(screen.getByText(/round 1/i)).toBeInTheDocument();
   });
 
+  it("shows 'Unknown Player' when a player in endRoles has left the game", () => {
+    mockUseGame.mockReturnValue(
+      makeGameContextValue({
+        roomState: mockRoomState({
+          phase: "end",
+          winner: "civilian",
+          endRoles: {
+            "player-1": "bystander",
+            "disconnected-99": "thug",
+          },
+          players: [
+            { id: "host-1", name: "Host", isAlive: true, isSilenced: false, isConnected: true, isHost: true },
+            { id: "player-1", name: "Alice", isAlive: true, isSilenced: false, isConnected: true, isHost: false },
+          ],
+        }),
+        playerId: "player-1",
+      }) as ReturnType<typeof useGame>
+    );
+    render(<EndGame />);
+    expect(screen.getAllByText("Unknown Player").length).toBeGreaterThan(0);
+  });
+
   it("does not render role section when endRoles is empty", () => {
     mockUseGame.mockReturnValue(
       makeGameContextValue({
