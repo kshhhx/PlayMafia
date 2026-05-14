@@ -185,4 +185,85 @@ describe("EndGame", () => {
     render(<EndGame />);
     expect(screen.queryByText(/the mafia/i)).not.toBeInTheDocument();
   });
+
+  describe("Chronicle", () => {
+    it("renders multiple rounds in reverse order", () => {
+      mockUseGame.mockReturnValue(
+        makeGameContextValue({
+          roomState: mockRoomState({
+            phase: "end",
+            winner: "civilian",
+            endRoles: { "player-1": "bystander" },
+            gameHistory: [
+              { round: 1, nightKill: "Alice", nightSilence: null, dayElimination: null },
+              { round: 2, nightKill: "Bob", nightSilence: null, dayElimination: null },
+              { round: 3, nightKill: "Carol", nightSilence: null, dayElimination: null },
+            ],
+          }),
+          playerId: "player-1",
+        }) as ReturnType<typeof useGame>
+      );
+      render(<EndGame />);
+
+      const roundHeadings = screen.getAllByText(/round \d/i);
+      expect(roundHeadings).toHaveLength(3);
+      const roundNumbers = roundHeadings.map((el) => el.textContent);
+      expect(roundNumbers).toEqual(["Round 3", "Round 2", "Round 1"]);
+    });
+
+    it("shows 'No one was killed' when a round has no events", () => {
+      mockUseGame.mockReturnValue(
+        makeGameContextValue({
+          roomState: mockRoomState({
+            phase: "end",
+            winner: "civilian",
+            endRoles: { "player-1": "bystander" },
+            gameHistory: [
+              { round: 1, nightKill: null, nightSilence: null, dayElimination: null },
+            ],
+          }),
+          playerId: "player-1",
+        }) as ReturnType<typeof useGame>
+      );
+      render(<EndGame />);
+      expect(screen.getByText(/no one was killed/i)).toBeInTheDocument();
+    });
+
+    it("shows night silence events in the chronicle", () => {
+      mockUseGame.mockReturnValue(
+        makeGameContextValue({
+          roomState: mockRoomState({
+            phase: "end",
+            winner: "civilian",
+            endRoles: { "player-1": "bystander" },
+            gameHistory: [
+              { round: 1, nightKill: null, nightSilence: "Dave", dayElimination: null },
+            ],
+          }),
+          playerId: "player-1",
+        }) as ReturnType<typeof useGame>
+      );
+      render(<EndGame />);
+      expect(screen.getByText(/dave was silenced/i)).toBeInTheDocument();
+    });
+
+    it("shows both night kill and day elimination in the same round", () => {
+      mockUseGame.mockReturnValue(
+        makeGameContextValue({
+          roomState: mockRoomState({
+            phase: "end",
+            winner: "civilian",
+            endRoles: { "player-1": "bystander" },
+            gameHistory: [
+              { round: 1, nightKill: "Eve", nightSilence: null, dayElimination: "Frank" },
+            ],
+          }),
+          playerId: "player-1",
+        }) as ReturnType<typeof useGame>
+      );
+      render(<EndGame />);
+      expect(screen.getByText(/eve was killed by the mafia/i)).toBeInTheDocument();
+      expect(screen.getByText(/frank was voted out/i)).toBeInTheDocument();
+    });
+  });
 });
