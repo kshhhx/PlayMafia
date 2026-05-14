@@ -15,6 +15,7 @@ export const CLIENT_EVENTS = {
   HOST_PAUSE: "host:pause",
   HOST_RESUME: "host:resume",
   HOST_END: "host:end",
+  HOST_NEXT_ROUND: "host:next-round",
 } as const;
 
 export const SERVER_EVENTS = {

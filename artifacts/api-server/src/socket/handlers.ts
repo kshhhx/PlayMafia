@@ -1118,6 +1118,60 @@ export function registerHandlers(io: Server, socket: Socket): void {
     }
   });
 
+  socket.on(CLIENT_EVENTS.HOST_NEXT_ROUND, (callback?: (res: unknown) => void) => {
+    try {
+      const sessionId = socket.data.sessionId as string;
+      const found = getPlayerBySession(sessionId);
+      if (!found) {
+        if (callback) callback({ ok: false, error: "Not in a room" });
+        return;
+      }
+
+      const { room, player } = found;
+
+      if (player.id !== room.hostId) {
+        if (callback) callback({ ok: false, error: "Not host" });
+        return;
+      }
+
+      if (room.paused) {
+        if (callback) callback({ ok: false, error: "Game is paused" });
+        return;
+      }
+
+      if (room.phase.type === "night") {
+        const round = room.phase.round;
+        resolveNight(io, room);
+        logger.info({ code: room.code, round }, "Host advanced from night phase");
+        if (callback) callback({ ok: true });
+        return;
+      }
+
+      if (room.phase.type === "elimination") {
+        const round = room.phase.round;
+        const pending = room.pendingTransition;
+        room.pendingTransition = null;
+
+        if (pending?.type === "to-end") {
+          endGame(io, room, pending.winner);
+        } else {
+          startNightPhase(io, room, round + 1);
+        }
+
+        logger.info({ code: room.code, round }, "Host advanced from elimination phase");
+        if (callback) callback({ ok: true });
+        return;
+      }
+
+      const msg = "Cannot advance: game is not in night or elimination phase";
+      sendError(socket, msg);
+      if (callback) callback({ ok: false, error: msg });
+    } catch (err) {
+      logger.error({ err }, "host:next-round error");
+      if (callback) (callback as (r: unknown) => void)({ ok: false, error: "Failed to advance round" });
+    }
+  });
+
   socket.on("disconnect", () => {
     try {
       const sessionId = socket.data.sessionId as string;
