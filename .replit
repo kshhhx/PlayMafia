@@ -48,7 +48,7 @@ required = true
 
 [[workflows.workflow.tasks]]
 task = "shell.exec"
-args = "pnpm --filter @workspace/api-server test"
+args = "pnpm --filter @workspace/api-server test && pnpm --filter @workspace/mafia-game test"
 
 [[workflows.workflow]]
 name = "typecheck"
