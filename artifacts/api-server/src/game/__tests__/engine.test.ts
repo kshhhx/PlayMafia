@@ -782,7 +782,12 @@ describe("resolveNightActions – Priest", () => {
     expect(target.isAlive).toBe(false);
   });
 
-  it("Priest blocked → kill action is discarded, target survives", () => {
+});
+
+// ─── resolveNightActions: Priest blocked or seduced ──────────────────────────
+
+describe("resolveNightActions – Priest blocked or seduced", () => {
+  it("Priest blocked by Thief → priestTarget and priestMode are nulled, target is not affected", () => {
     const mafia = makePlayer({ id: "mafia", name: "Mafia", roleId: "thug" });
     const thief = makePlayer({ id: "thief", name: "Thief", roleId: "thief" });
     const priest = makePlayer({ id: "priest", name: "Priest", roleId: "priest" });
@@ -805,7 +810,7 @@ describe("resolveNightActions – Priest", () => {
     expect(target.isAlive).toBe(true);
   });
 
-  it("Priest seduced → kill action is discarded, target survives", () => {
+  it("Priest seduced by Vixen → priestTarget and priestMode are nulled, target is not affected", () => {
     const mafia = makePlayer({ id: "mafia", name: "Mafia", roleId: "thug" });
     const vixen = makePlayer({ id: "vixen", name: "Vixen", roleId: "vixen" });
     const priest = makePlayer({ id: "priest", name: "Priest", roleId: "priest" });
