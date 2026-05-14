@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import type { TabId } from "@/components/GameTabs";
 import { Switch, Route, Router as WouterRouter, useLocation } from "wouter";
 import { GameProvider, useGame } from "@/contexts/GameContext";
 import { PausedOverlay } from "@/components/PausedOverlay";
@@ -32,6 +33,7 @@ function GameRouter() {
   const phase = roomState?.phase;
   const prevPhaseRef = useRef<string | undefined>(undefined);
   const [transitionSnapshot, setTransitionSnapshot] = useState<TransitionSnapshot | null>(null);
+  const [activeTab, setActiveTab] = useState<TabId>("announcements");
 
   useEffect(() => {
     const prevPhase = prevPhaseRef.current;
@@ -45,6 +47,10 @@ function GameRouter() {
       });
     } else if (phase !== "day") {
       setTransitionSnapshot(null);
+    }
+
+    if (phase === "lobby" || phase === "role-reveal") {
+      setActiveTab("announcements");
     }
 
     prevPhaseRef.current = phase;
@@ -62,7 +68,7 @@ function GameRouter() {
       return <RoleReveal />;
     }
     if (phase === "night") {
-      return <NightPhase />;
+      return <NightPhase activeTab={activeTab} onTabChange={setActiveTab} />;
     }
     if (phase === "day") {
       if (transitionSnapshot) {
@@ -76,7 +82,7 @@ function GameRouter() {
           />
         );
       }
-      return <DayPhase />;
+      return <DayPhase activeTab={activeTab} onTabChange={setActiveTab} />;
     }
     if (phase === "day-voting") {
       return <DayVoting />;

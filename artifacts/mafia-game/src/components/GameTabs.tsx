@@ -1,7 +1,7 @@
 import { useState, type ReactNode } from "react";
 import { HowToPlay } from "@/components/HowToPlay";
 
-type TabId = "announcements" | "actions" | "identity";
+export type TabId = "announcements" | "actions" | "identity";
 
 const TAB_LABELS: Record<TabId, string> = {
   announcements: "📢 Announcements",
@@ -17,6 +17,8 @@ interface GameTabsProps {
   hostControls?: ReactNode;
   header?: ReactNode;
   forceTab?: TabId;
+  activeTab?: TabId;
+  onTabChange?: (tab: TabId) => void;
 }
 
 export function GameTabs({
@@ -27,9 +29,19 @@ export function GameTabs({
   hostControls,
   header,
   forceTab,
+  activeTab: controlledTab,
+  onTabChange,
 }: GameTabsProps) {
-  const [activeTab, setActiveTab] = useState<TabId>(defaultTab);
+  const [internalTab, setInternalTab] = useState<TabId>(defaultTab);
   const [showHowToPlay, setShowHowToPlay] = useState(false);
+
+  const isControlled = controlledTab !== undefined;
+  const activeTab = isControlled ? controlledTab : internalTab;
+
+  function handleTabChange(tab: TabId) {
+    if (!isControlled) setInternalTab(tab);
+    onTabChange?.(tab);
+  }
 
   const displayTab = forceTab ?? activeTab;
 
@@ -49,7 +61,7 @@ export function GameTabs({
             <button
               key={tab}
               className={`game-tab ${displayTab === tab ? "game-tab-active" : ""}`}
-              onClick={() => { if (!forceTab && tab !== activeTab) setActiveTab(tab); }}
+              onClick={() => { if (!forceTab && tab !== displayTab) handleTabChange(tab); }}
             >
               {TAB_LABELS[tab]}
             </button>

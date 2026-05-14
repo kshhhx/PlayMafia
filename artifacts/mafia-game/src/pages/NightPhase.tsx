@@ -1,13 +1,18 @@
 import React, { useState, useEffect } from "react";
 import { useGame } from "@/contexts/GameContext";
 import { HostControls } from "@/components/HostControls";
-import { GameTabs } from "@/components/GameTabs";
+import { GameTabs, type TabId } from "@/components/GameTabs";
 import { RoleCard } from "@/components/RoleCard";
 import { RolesInPlay } from "@/components/RolesInPlay";
 import { PlayerList } from "@/components/PlayerList";
 import type { PlayerView } from "@/types";
 
-export function NightPhase() {
+interface NightPhaseProps {
+  activeTab?: TabId;
+  onTabChange?: (tab: TabId) => void;
+}
+
+export function NightPhase({ activeTab, onTabChange }: NightPhaseProps) {
   const { roomState, myRole, playerId, submitNightAction, detectiveResults, judgeResults, lawyerResults, journalistResults, priestInvestigateResults, privateNotifications } = useGame();
 
   const [suspicionVote, setSuspicionVote] = useState<string | null>(null);
@@ -130,6 +135,8 @@ export function NightPhase() {
         myRole={myRole}
         activeRoles={roomState.activeRoles}
         mysteryMode={roomState.mysteryMode}
+        activeTab={activeTab}
+        onTabChange={onTabChange}
       />
     );
   }
@@ -779,6 +786,8 @@ export function NightPhase() {
       actions={actionsContent}
       identity={identityContent}
       hostControls={isHost ? <HostControls phase="night" /> : null}
+      activeTab={activeTab}
+      onTabChange={onTabChange}
     />
   );
 }
@@ -925,6 +934,8 @@ function DeadPlayerNightView({
   myRole,
   activeRoles,
   mysteryMode,
+  activeTab,
+  onTabChange,
 }: {
   progress?: { submitted: number; total: number };
   round: number;
@@ -936,6 +947,8 @@ function DeadPlayerNightView({
   myRole: import("@/types").RoleRevealInfo;
   activeRoles?: Array<{ roleId: import("@/types").RoleId; count: number }>;
   mysteryMode?: boolean;
+  activeTab?: TabId;
+  onTabChange?: (tab: TabId) => void;
 }) {
   const header = (
     <>
@@ -1026,6 +1039,9 @@ function DeadPlayerNightView({
       actions={actionsContent}
       identity={identityContent}
       hostControls={isHost ? <HostControls phase="night" /> : null}
+      activeTab={activeTab}
+      onTabChange={onTabChange}
     />
   );
 }
+

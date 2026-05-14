@@ -1,12 +1,17 @@
 import { useGame } from "@/contexts/GameContext";
 import { HostControls } from "@/components/HostControls";
-import { GameTabs } from "@/components/GameTabs";
+import { GameTabs, type TabId } from "@/components/GameTabs";
 import { RoleCard } from "@/components/RoleCard";
 import { RolesInPlay } from "@/components/RolesInPlay";
 import { PlayerList } from "@/components/PlayerList";
 import { getRoleDisplayName } from "@/lib/utils";
 
-export function DayPhase() {
+interface DayPhaseProps {
+  activeTab?: TabId;
+  onTabChange?: (tab: TabId) => void;
+}
+
+export function DayPhase({ activeTab, onTabChange }: DayPhaseProps) {
   const { roomState, playerId, myRole, detectiveResults, judgeResults, lawyerResults, journalistResults, priestInvestigateResults, privateNotifications, justBecameHost } = useGame();
 
   if (!roomState) return null;
@@ -362,6 +367,8 @@ export function DayPhase() {
       actions={actionsContent}
       identity={identityContent}
       hostControls={isHost ? <HostControls phase="day" /> : null}
+      activeTab={activeTab}
+      onTabChange={onTabChange}
     />
   );
 }
