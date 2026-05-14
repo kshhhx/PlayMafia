@@ -439,6 +439,158 @@ describe("NightPhase", () => {
     });
   });
 
+  // ─── Judge ────────────────────────────────────────────────────────────────────
+
+  describe("judge role", () => {
+    beforeEach(() => {
+      mockUseGame.mockReturnValue(
+        makeGameContextValue({
+          roomState: nightRoomState,
+          myRole: mockRole({ roleId: "judge", roleName: "Judge", faction: "civilian" }),
+          playerId: "player-1",
+        }) as ReturnType<typeof useGame>
+      );
+    });
+
+    it("shows the Investigate action button", () => {
+      render(<NightPhase />);
+      expect(screen.getByText(/^investigate$/i)).toBeInTheDocument();
+    });
+
+    it("does not show kill vote button", () => {
+      render(<NightPhase />);
+      expect(screen.queryByText(/kill vote/i)).not.toBeInTheDocument();
+    });
+
+    it("shows Court Files in Announcements tab when judgeResults is non-empty", () => {
+      mockUseGame.mockReturnValue(
+        makeGameContextValue({
+          roomState: nightRoomState,
+          myRole: mockRole({ roleId: "judge", roleName: "Judge", faction: "civilian" }),
+          playerId: "player-1",
+          judgeResults: [{ targetName: "Bob", verdict: "mafia" }],
+        }) as ReturnType<typeof useGame>
+      );
+      render(<NightPhase />);
+      fireEvent.click(screen.getByText(/announcements/i));
+      expect(screen.getByText(/court files/i)).toBeInTheDocument();
+    });
+
+    it("shows 'Mafia' verdict label in Court Files", () => {
+      mockUseGame.mockReturnValue(
+        makeGameContextValue({
+          roomState: nightRoomState,
+          myRole: mockRole({ roleId: "judge", roleName: "Judge", faction: "civilian" }),
+          playerId: "player-1",
+          judgeResults: [{ targetName: "Bob", verdict: "mafia" }],
+        }) as ReturnType<typeof useGame>
+      );
+      render(<NightPhase />);
+      fireEvent.click(screen.getByText(/announcements/i));
+      expect(screen.getByText(/^mafia$/i)).toBeInTheDocument();
+    });
+
+    it("shows 'Innocent' verdict label in Court Files", () => {
+      mockUseGame.mockReturnValue(
+        makeGameContextValue({
+          roomState: nightRoomState,
+          myRole: mockRole({ roleId: "judge", roleName: "Judge", faction: "civilian" }),
+          playerId: "player-1",
+          judgeResults: [{ targetName: "Carol", verdict: "innocent" }],
+        }) as ReturnType<typeof useGame>
+      );
+      render(<NightPhase />);
+      fireEvent.click(screen.getByText(/announcements/i));
+      expect(screen.getByText(/^innocent$/i)).toBeInTheDocument();
+    });
+
+    it("does not show Court Files section when judgeResults is empty", () => {
+      render(<NightPhase />);
+      fireEvent.click(screen.getByText(/announcements/i));
+      expect(screen.queryByText(/court files/i)).not.toBeInTheDocument();
+    });
+
+    it("shows submit button in initial state", () => {
+      render(<NightPhase />);
+      expect(screen.getByText(/submit night actions/i)).toBeInTheDocument();
+    });
+
+    it("changes submit button text to 'Update Night Actions' after submitting", () => {
+      render(<NightPhase />);
+      fireEvent.click(screen.getByText(/submit night actions/i));
+      expect(screen.getByText(/update night actions/i)).toBeInTheDocument();
+    });
+  });
+
+  // ─── Lawyer ───────────────────────────────────────────────────────────────────
+
+  describe("lawyer role", () => {
+    beforeEach(() => {
+      mockUseGame.mockReturnValue(
+        makeGameContextValue({
+          roomState: nightRoomState,
+          myRole: mockRole({ roleId: "lawyer", roleName: "Lawyer", faction: "mafia" }),
+          playerId: "player-1",
+        }) as ReturnType<typeof useGame>
+      );
+    });
+
+    it("shows the Investigate Role action button", () => {
+      render(<NightPhase />);
+      expect(screen.getByText(/investigate role/i)).toBeInTheDocument();
+    });
+
+    it("does not show investigate (detective-style) button", () => {
+      render(<NightPhase />);
+      expect(screen.queryByText(/^investigate$/i)).not.toBeInTheDocument();
+    });
+
+    it("shows Case Files in Announcements tab when lawyerResults is non-empty", () => {
+      mockUseGame.mockReturnValue(
+        makeGameContextValue({
+          roomState: nightRoomState,
+          myRole: mockRole({ roleId: "lawyer", roleName: "Lawyer", faction: "mafia" }),
+          playerId: "player-1",
+          lawyerResults: [{ targetName: "Bob", roleName: "Detective" }],
+        }) as ReturnType<typeof useGame>
+      );
+      render(<NightPhase />);
+      fireEvent.click(screen.getByText(/announcements/i));
+      expect(screen.getByText(/case files/i)).toBeInTheDocument();
+    });
+
+    it("shows the target's role name in Case Files", () => {
+      mockUseGame.mockReturnValue(
+        makeGameContextValue({
+          roomState: nightRoomState,
+          myRole: mockRole({ roleId: "lawyer", roleName: "Lawyer", faction: "mafia" }),
+          playerId: "player-1",
+          lawyerResults: [{ targetName: "Carol", roleName: "Nurse" }],
+        }) as ReturnType<typeof useGame>
+      );
+      render(<NightPhase />);
+      fireEvent.click(screen.getByText(/announcements/i));
+      expect(screen.getByText(/^nurse$/i)).toBeInTheDocument();
+    });
+
+    it("does not show Case Files section when lawyerResults is empty", () => {
+      render(<NightPhase />);
+      fireEvent.click(screen.getByText(/announcements/i));
+      expect(screen.queryByText(/case files/i)).not.toBeInTheDocument();
+    });
+
+    it("shows submit button in initial state", () => {
+      render(<NightPhase />);
+      expect(screen.getByText(/submit night actions/i)).toBeInTheDocument();
+    });
+
+    it("changes submit button text to 'Update Night Actions' after submitting", () => {
+      render(<NightPhase />);
+      fireEvent.click(screen.getByText(/submit night actions/i));
+      expect(screen.getByText(/update night actions/i)).toBeInTheDocument();
+    });
+  });
+
   // ─── Private Notifications (Blocked / Seduced / Hypnotized) ──────────────────
 
   describe("private notifications from last night", () => {
