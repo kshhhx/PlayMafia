@@ -5,12 +5,15 @@ interface HostControlsProps {
 }
 
 export function HostControls({ phase }: HostControlsProps) {
-  const { roomState, pauseGame, resumeGame, endGame, startDayVote } = useGame();
+  const { roomState, pauseGame, resumeGame, endGame, startDayVote, nextRound } = useGame();
 
   if (!roomState) return null;
 
   const isDay = phase === "day";
+  const isNight = phase === "night";
+  const isElimination = phase === "elimination";
   const isPaused = roomState.paused;
+  const showNextRound = (isNight || isElimination) && !isPaused;
 
   return (
     <div className="noir-card p-4 space-y-3">
@@ -24,6 +27,11 @@ export function HostControls({ phase }: HostControlsProps) {
         {isDay && !isPaused && (
           <button className="btn-gold text-sm" onClick={startDayVote}>
             Open Voting
+          </button>
+        )}
+        {showNextRound && (
+          <button className="btn-gold text-sm" onClick={nextRound}>
+            Next Round
           </button>
         )}
         {!isPaused ? (

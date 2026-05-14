@@ -67,6 +67,7 @@ export const makeGameContextValue = (overrides: Record<string, unknown> = {}) =>
   pauseGame: () => {},
   resumeGame: () => {},
   endGame: () => {},
+  nextRound: () => {},
   leaveRoom: () => {},
   restartGame: () => {},
   kickPlayer: () => {},

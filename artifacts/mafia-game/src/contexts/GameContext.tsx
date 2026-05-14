@@ -68,6 +68,7 @@ interface GameContextValue {
   pauseGame: () => void;
   resumeGame: () => void;
   endGame: () => void;
+  nextRound: () => void;
   leaveRoom: () => void;
   restartGame: () => void;
   kickPlayer: (targetPlayerId: string) => void;
@@ -429,6 +430,10 @@ export function GameProvider({ children }: { children: React.ReactNode }) {
     getSocket().emit("host:end");
   }, []);
 
+  const nextRound = useCallback(() => {
+    getSocket().emit("host:next-round");
+  }, []);
+
   const restartGame = useCallback(() => {
     getSocket().emit("lobby:restart");
     setMyRole(null);
@@ -500,6 +505,7 @@ export function GameProvider({ children }: { children: React.ReactNode }) {
         pauseGame,
         resumeGame,
         endGame,
+        nextRound,
         leaveRoom,
         restartGame,
         kickPlayer,
