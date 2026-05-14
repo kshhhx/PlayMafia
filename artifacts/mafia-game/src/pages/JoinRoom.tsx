@@ -82,7 +82,7 @@ export function JoinRoom() {
               type="text"
               placeholder="XXXXXX"
               value={code}
-              onChange={(e) => setCode(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 6))}
+              onChange={(e) => { setCode(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 6)); setLocalError(""); clearError(); }}
               maxLength={6}
               autoFocus={!code}
               disabled={loading || !connected}
@@ -99,7 +99,7 @@ export function JoinRoom() {
               type="text"
               placeholder="e.g. Lucky"
               value={name}
-              onChange={(e) => setName(e.target.value)}
+              onChange={(e) => { setName(e.target.value); setLocalError(""); clearError(); }}
               maxLength={20}
               disabled={loading || !connected}
             />

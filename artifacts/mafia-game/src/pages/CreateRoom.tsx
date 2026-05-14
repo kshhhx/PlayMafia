@@ -55,7 +55,7 @@ export function CreateRoom() {
               type="text"
               placeholder="e.g. Scarface"
               value={name}
-              onChange={(e) => setName(e.target.value)}
+              onChange={(e) => { setName(e.target.value); setLocalError(""); clearError(); }}
               maxLength={20}
               autoFocus
               disabled={loading || !connected}
