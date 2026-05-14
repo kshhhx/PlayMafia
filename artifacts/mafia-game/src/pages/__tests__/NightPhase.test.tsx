@@ -591,6 +591,196 @@ describe("NightPhase", () => {
     });
   });
 
+  // ─── submitNightAction payload verification ───────────────────────────────────
+
+  describe("submitNightAction payload verification", () => {
+    describe("suspicion vote", () => {
+      it("sends the selected player id as suspicionVote", () => {
+        const submitNightAction = vi.fn();
+        mockUseGame.mockReturnValue(
+          makeGameContextValue({
+            roomState: nightRoomState,
+            myRole: mockRole({ roleId: "nurse", roleName: "Nurse", faction: "civilian" }),
+            playerId: "player-1",
+            submitNightAction,
+          }) as ReturnType<typeof useGame>
+        );
+        render(<NightPhase />);
+        fireEvent.click(screen.getByRole("button", { name: /suspicion vote/i }));
+        fireEvent.click(screen.getByRole("button", { name: /^bob$/i }));
+        fireEvent.click(screen.getByText(/submit night actions/i));
+        expect(submitNightAction).toHaveBeenCalledWith(
+          expect.objectContaining({ suspicionVote: "player-2" })
+        );
+      });
+
+      it("defaults suspicionVote to 'abstain' when no player selected", () => {
+        const submitNightAction = vi.fn();
+        mockUseGame.mockReturnValue(
+          makeGameContextValue({
+            roomState: nightRoomState,
+            myRole: mockRole({ roleId: "nurse", roleName: "Nurse", faction: "civilian" }),
+            playerId: "player-1",
+            submitNightAction,
+          }) as ReturnType<typeof useGame>
+        );
+        render(<NightPhase />);
+        fireEvent.click(screen.getByText(/submit night actions/i));
+        expect(submitNightAction).toHaveBeenCalledWith(
+          expect.objectContaining({ suspicionVote: "abstain" })
+        );
+      });
+    });
+
+    describe("priest role", () => {
+      let submitNightAction: ReturnType<typeof vi.fn>;
+
+      beforeEach(() => {
+        submitNightAction = vi.fn();
+        mockUseGame.mockReturnValue(
+          makeGameContextValue({
+            roomState: nightRoomState,
+            myRole: mockRole({ roleId: "priest", roleName: "Priest", faction: "civilian" }),
+            playerId: "player-1",
+            submitNightAction,
+          }) as ReturnType<typeof useGame>
+        );
+      });
+
+      it("sends priestMode 'kill' and roleAction when kill mode and target are selected", () => {
+        render(<NightPhase />);
+        fireEvent.click(screen.getByRole("button", { name: /⚔️ kill/i }));
+        fireEvent.click(screen.getByRole("button", { name: /kill target/i }));
+        fireEvent.click(screen.getByRole("button", { name: /^bob$/i }));
+        fireEvent.click(screen.getByText(/submit night actions/i));
+        expect(submitNightAction).toHaveBeenCalledWith({
+          suspicionVote: "abstain",
+          roleAction: "player-2",
+          priestMode: "kill",
+        });
+      });
+
+      it("sends priestMode 'investigate' and roleAction when investigate mode and target are selected", () => {
+        render(<NightPhase />);
+        fireEvent.click(screen.getByRole("button", { name: /🔍 investigate/i }));
+        fireEvent.click(screen.getByRole("button", { name: /investigate target/i }));
+        fireEvent.click(screen.getByRole("button", { name: /^carol$/i }));
+        fireEvent.click(screen.getByText(/submit night actions/i));
+        expect(submitNightAction).toHaveBeenCalledWith({
+          suspicionVote: "abstain",
+          roleAction: "player-3",
+          priestMode: "investigate",
+        });
+      });
+
+      it("omits priestMode from payload when no mode is selected (abstain)", () => {
+        render(<NightPhase />);
+        fireEvent.click(screen.getByText(/submit night actions/i));
+        expect(submitNightAction).toHaveBeenCalledWith({
+          suspicionVote: "abstain",
+          roleAction: "abstain",
+        });
+      });
+    });
+
+    describe("journalist role", () => {
+      let submitNightAction: ReturnType<typeof vi.fn>;
+
+      beforeEach(() => {
+        submitNightAction = vi.fn();
+        mockUseGame.mockReturnValue(
+          makeGameContextValue({
+            roomState: nightRoomState,
+            myRole: mockRole({ roleId: "journalist", roleName: "Journalist", faction: "civilian" }),
+            playerId: "player-1",
+            submitNightAction,
+          }) as ReturnType<typeof useGame>
+        );
+      });
+
+      it("sends roleAction and journalistTarget2 when both targets are selected", () => {
+        render(<NightPhase />);
+        fireEvent.click(screen.getByRole("button", { name: /research player 1/i }));
+        fireEvent.click(screen.getByRole("button", { name: /^bob$/i }));
+        fireEvent.click(screen.getByRole("button", { name: /research player 2/i }));
+        fireEvent.click(screen.getByRole("button", { name: /^carol$/i }));
+        fireEvent.click(screen.getByText(/submit night actions/i));
+        expect(submitNightAction).toHaveBeenCalledWith({
+          suspicionVote: "abstain",
+          roleAction: "player-2",
+          journalistTarget2: "player-3",
+        });
+      });
+
+      it("omits journalistTarget2 when only the first target is selected", () => {
+        render(<NightPhase />);
+        fireEvent.click(screen.getByRole("button", { name: /research player 1/i }));
+        fireEvent.click(screen.getByRole("button", { name: /^bob$/i }));
+        fireEvent.click(screen.getByText(/submit night actions/i));
+        expect(submitNightAction).toHaveBeenCalledWith({
+          suspicionVote: "abstain",
+          roleAction: "player-2",
+        });
+      });
+
+      it("sends abstain payload when no targets are selected", () => {
+        render(<NightPhase />);
+        fireEvent.click(screen.getByText(/submit night actions/i));
+        expect(submitNightAction).toHaveBeenCalledWith({
+          suspicionVote: "abstain",
+          roleAction: "abstain",
+        });
+      });
+    });
+
+    describe("mafia kill vote (thug role)", () => {
+      let submitNightAction: ReturnType<typeof vi.fn>;
+
+      beforeEach(() => {
+        submitNightAction = vi.fn();
+        mockUseGame.mockReturnValue(
+          makeGameContextValue({
+            roomState: nightRoomState,
+            myRole: mockRole({ roleId: "thug", roleName: "Thug", faction: "mafia", mafiaTeammates: [] }),
+            playerId: "player-1",
+            submitNightAction,
+          }) as ReturnType<typeof useGame>
+        );
+      });
+
+      it("sends mafiaKillVote with the selected player id", () => {
+        render(<NightPhase />);
+        fireEvent.click(screen.getByRole("button", { name: /kill vote/i }));
+        fireEvent.click(screen.getByRole("button", { name: /^bob$/i }));
+        fireEvent.click(screen.getByText(/submit night actions/i));
+        expect(submitNightAction).toHaveBeenCalledWith({
+          suspicionVote: "abstain",
+          mafiaKillVote: "player-2",
+        });
+      });
+
+      it("sends mafiaKillVote as 'abstain' when the abstain option is explicitly selected", () => {
+        render(<NightPhase />);
+        fireEvent.click(screen.getByRole("button", { name: /kill vote/i }));
+        fireEvent.click(screen.getByRole("button", { name: /^abstain$/i }));
+        fireEvent.click(screen.getByText(/submit night actions/i));
+        expect(submitNightAction).toHaveBeenCalledWith({
+          suspicionVote: "abstain",
+          mafiaKillVote: "abstain",
+        });
+      });
+
+      it("defaults mafiaKillVote to 'abstain' when no selection is made", () => {
+        render(<NightPhase />);
+        fireEvent.click(screen.getByText(/submit night actions/i));
+        expect(submitNightAction).toHaveBeenCalledWith({
+          suspicionVote: "abstain",
+          mafiaKillVote: "abstain",
+        });
+      });
+    });
+  });
+
   // ─── Private Notifications (Blocked / Seduced / Hypnotized) ──────────────────
 
   describe("private notifications from last night", () => {
