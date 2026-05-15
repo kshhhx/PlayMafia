@@ -34,6 +34,8 @@ function makeRoom(players: Player[], hostId: string): Room {
     pendingTransition: null,
     createdAt: Date.now(),
     mysteryMode: false,
+    discussionDuration: 60,
+    dayTimer: null,
   };
 }
 

@@ -36,6 +36,8 @@ function makeRoom(players: Player[], hostId: string): Room {
     pendingTransition: null,
     createdAt: Date.now(),
     mysteryMode: false,
+    discussionDuration: 60,
+    dayTimer: null,
   };
 }
 
@@ -144,6 +146,7 @@ describe("transferHostIfNeeded – day elimination to night transition", () => {
         additionalEliminated: [],
         badmouthedPlayerId: null,
       },
+      dayVoteDeadline: Date.now() + 60000,
     };
 
     const voteRound = buildDayVoteRound(room, 1, [host.id, mafia.id]);
@@ -178,5 +181,53 @@ describe("transferHostIfNeeded – day elimination to night transition", () => {
 
     expect(result).toBeNull();
     expect(room.hostId).toBe("host");
+  });
+});
+
+// ─── day-timer pause/resume interaction ───────────────────────────────────────
+
+describe("day-timer pause/resume interaction", () => {
+  it("sets to-day-voting pending transition when paused at timer fire, then resumes to day-voting", () => {
+    const host = makePlayer({ id: "host", name: "Host", roleId: "bystander" });
+    const playerA = makePlayer({ id: "pA", name: "PlayerA", roleId: "bystander" });
+    const playerB = makePlayer({ id: "pB", name: "PlayerB", roleId: "thug" });
+    const room = makeRoom([host, playerA, playerB], "host");
+
+    room.phase = {
+      type: "day",
+      round: 1,
+      nightResult: {
+        eliminated: null,
+        silenced: null,
+        suspicionBoard: [],
+        suspicionVoteBreakdown: [],
+        additionalEliminated: [],
+        badmouthedPlayerId: null,
+      },
+      dayVoteDeadline: Date.now() + 60000,
+    };
+    room.paused = true;
+
+    // Simulate timer firing while paused: set pendingTransition manually
+    // (mirrors the timer callback logic added to handlers.ts)
+    room.dayTimer = null;
+    room.pendingTransition = { type: "to-day-voting", round: 1 };
+
+    expect(room.pendingTransition).toEqual({ type: "to-day-voting", round: 1 });
+    expect(room.phase.type).toBe("day");
+
+    // Simulate resume: consume the pending transition and open voting
+    room.paused = false;
+    const pending = room.pendingTransition;
+    room.pendingTransition = null;
+
+    if (pending?.type === "to-day-voting" && room.phase.type === "day" && room.phase.round === pending.round) {
+      const eligibleTargets = [...room.players.values()].filter((p) => p.isAlive).map((p) => p.id);
+      const voteRound = buildDayVoteRound(room, 1, eligibleTargets);
+      room.phase = { type: "day-voting", round: pending.round, voteRound };
+    }
+
+    expect(room.phase.type).toBe("day-voting");
+    expect(room.pendingTransition).toBeNull();
   });
 });

@@ -7,15 +7,14 @@ export const CLIENT_EVENTS = {
   LOBBY_RESTART: "lobby:restart",
   LOBBY_KICK: "lobby:kick",
   LOBBY_SET_MYSTERY_MODE: "lobby:set-mystery-mode",
+  LOBBY_SET_DISCUSSION_DURATION: "lobby:set-discussion-duration",
   GAME_START: "game:start",
   NIGHT_ACTION: "night:action",
   MAFIA_KILL_VOTE: "mafia:kill:vote",
-  DAY_VOTE_START: "day:vote:start",
   DAY_VOTE: "day:vote",
   HOST_PAUSE: "host:pause",
   HOST_RESUME: "host:resume",
   HOST_END: "host:end",
-  HOST_NEXT_ROUND: "host:next-round",
 } as const;
 
 export const SERVER_EVENTS = {

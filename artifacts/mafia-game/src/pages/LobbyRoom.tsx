@@ -6,7 +6,7 @@ import { HowToPlay } from "@/components/HowToPlay";
 
 export function LobbyRoom() {
   const [, navigate] = useLocation();
-  const { roomState, playerId, startGame, leaveRoom, kickPlayer, error, clearError, isSpectator, setMysteryMode } = useGame();
+  const { roomState, playerId, startGame, leaveRoom, kickPlayer, error, clearError, isSpectator, setMysteryMode, setDiscussionDuration } = useGame();
   const [copied, setCopied] = useState(false);
   const [showQr, setShowQr] = useState(false);
   const [showHowToPlay, setShowHowToPlay] = useState(false);
@@ -220,6 +220,39 @@ export function LobbyRoom() {
               </div>
             )}
           </div>
+        </div>
+
+        {/* Discussion Time */}
+        <div className="noir-card p-4 space-y-2">
+          <div>
+            <div className="noir-type text-xs tracking-widest text-[hsl(35_15%_45%)] uppercase">
+              Discussion Time
+            </div>
+            <p className="text-[hsl(35_15%_40%)] text-xs mt-0.5">
+              How long players discuss before voting opens
+            </p>
+          </div>
+          {isHost ? (
+            <div className="flex gap-2 mt-2">
+              {[30, 60, 90, 120].map((s) => (
+                <button
+                  key={s}
+                  onClick={() => setDiscussionDuration(s)}
+                  className={`flex-1 py-1.5 rounded-sm noir-type text-xs transition-colors ${
+                    roomState.discussionDuration === s
+                      ? "bg-[hsl(43_74%_45%)] text-[hsl(20_18%_8%)] font-semibold"
+                      : "bg-[hsl(20_18%_12%)] text-[hsl(35_15%_50%)] hover:text-[hsl(43_74%_60%)]"
+                  }`}
+                >
+                  {s}s
+                </button>
+              ))}
+            </div>
+          ) : (
+            <div className="mt-1">
+              <span className="text-[hsl(40_30%_70%)] text-sm font-semibold">{roomState.discussionDuration}s</span>
+            </div>
+          )}
         </div>
 
         {/* Error */}

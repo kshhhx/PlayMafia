@@ -123,14 +123,15 @@ export type GamePhase =
   | { type: "lobby" }
   | { type: "role-reveal" }
   | { type: "night"; round: number; actions: NightActions }
-  | { type: "day"; round: number; nightResult: NightResult }
+  | { type: "day"; round: number; nightResult: NightResult; dayVoteDeadline: number }
   | { type: "day-voting"; round: number; voteRound: DayVoteRound }
   | { type: "elimination"; round: number; event: EliminationEvent | null }
   | { type: "end"; winner: Faction; roles: Record<string, RoleId> };
 
 export type PendingTransition =
   | { type: "to-night"; round: number }
-  | { type: "to-end"; winner: Faction };
+  | { type: "to-end"; winner: Faction }
+  | { type: "to-day-voting"; round: number };
 
 export interface Spectator {
   id: string;
@@ -152,4 +153,6 @@ export interface Room {
   pendingTransition: PendingTransition | null;
   createdAt: number;
   mysteryMode: boolean;
+  discussionDuration: number;
+  dayTimer: ReturnType<typeof setTimeout> | null;
 }

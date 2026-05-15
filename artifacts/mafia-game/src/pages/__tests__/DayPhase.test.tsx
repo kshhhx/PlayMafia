@@ -19,10 +19,6 @@ vi.mock("@/lib/audio", () => ({
   playGameEnd: vi.fn(),
 }));
 
-vi.mock("@/components/HostControls", () => ({
-  HostControls: () => <div data-testid="host-controls" />,
-}));
-
 vi.mock("@/components/RoleCard", () => ({
   RoleCard: ({ role }: { role: { roleName: string } }) => (
     <div data-testid="role-card">{role.roleName}</div>
@@ -38,19 +34,17 @@ vi.mock("@/components/PlayerList", () => ({
 }));
 
 vi.mock("@/components/GameTabs", () => ({
-  GameTabs: ({ header, announcements, actions, identity, hostControls }: {
+  GameTabs: ({ header, announcements, actions, identity }: {
     header: React.ReactNode;
     announcements: React.ReactNode;
     actions: React.ReactNode;
     identity: React.ReactNode;
-    hostControls: React.ReactNode;
   }) => (
     <div>
       <div data-testid="tab-header">{header}</div>
       <div data-testid="tab-announcements">{announcements}</div>
       <div data-testid="tab-actions">{actions}</div>
       <div data-testid="tab-identity">{identity}</div>
-      {hostControls && <div data-testid="tab-host-controls">{hostControls}</div>}
     </div>
   ),
 }));
@@ -215,21 +209,20 @@ describe("DayPhase", () => {
     expect(screen.getByText(/you have been silenced/i)).toBeInTheDocument();
   });
 
-  it("shows host controls tab section for host player", () => {
+  it("shows countdown when dayVoteDeadline is set in the future", () => {
     mockUseGame.mockReturnValue(
       makeGameContextValue({
-        roomState: dayRoomState,
+        roomState: mockRoomState({
+          phase: "day",
+          round: 2,
+          dayVoteDeadline: Date.now() + 45000,
+        }),
         myRole: mockRole(),
-        playerId: "host-1",
+        playerId: "player-1",
       }) as ReturnType<typeof useGame>
     );
     render(<DayPhase />);
-    expect(screen.getByTestId("tab-host-controls")).toBeInTheDocument();
-  });
-
-  it("does not show host controls tab for non-host players", () => {
-    render(<DayPhase />);
-    expect(screen.queryByTestId("tab-host-controls")).not.toBeInTheDocument();
+    expect(screen.getByText(/voting opens in/i)).toBeInTheDocument();
   });
 
   it("shows the role card in identity tab", () => {

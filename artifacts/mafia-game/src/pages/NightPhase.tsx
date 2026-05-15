@@ -1,6 +1,5 @@
 import React, { useState, useEffect } from "react";
 import { useGame } from "@/contexts/GameContext";
-import { HostControls } from "@/components/HostControls";
 import { GameTabs, type TabId } from "@/components/GameTabs";
 import { RoleCard } from "@/components/RoleCard";
 import { RolesInPlay } from "@/components/RolesInPlay";
@@ -120,8 +119,6 @@ export function NightPhase({ activeTab, onTabChange }: NightPhaseProps) {
     setOpenPopup(null);
   }
 
-  const isHost = roomState.hostId === playerId;
-
   if (!isAlive) {
     return (
       <DeadPlayerNightView
@@ -130,7 +127,6 @@ export function NightPhase({ activeTab, onTabChange }: NightPhaseProps) {
         isMafia={isMafia}
         mafiaVotes={mafiaVotes}
         players={roomState.players}
-        isHost={isHost}
         playerId={playerId}
         myRole={myRole}
         activeRoles={roomState.activeRoles}
@@ -785,7 +781,6 @@ export function NightPhase({ activeTab, onTabChange }: NightPhaseProps) {
       announcements={announcementsContent}
       actions={actionsContent}
       identity={identityContent}
-      hostControls={isHost ? <HostControls phase="night" /> : null}
       activeTab={activeTab}
       onTabChange={onTabChange}
     />
@@ -929,7 +924,6 @@ function DeadPlayerNightView({
   isMafia,
   mafiaVotes,
   players,
-  isHost,
   playerId,
   myRole,
   activeRoles,
@@ -942,7 +936,6 @@ function DeadPlayerNightView({
   isMafia: boolean;
   mafiaVotes: Record<string, string>;
   players: PlayerView[];
-  isHost: boolean;
   playerId: string | null;
   myRole: import("@/types").RoleRevealInfo;
   activeRoles?: Array<{ roleId: import("@/types").RoleId; count: number }>;
@@ -1038,7 +1031,6 @@ function DeadPlayerNightView({
       announcements={announcementsContent}
       actions={actionsContent}
       identity={identityContent}
-      hostControls={isHost ? <HostControls phase="night" /> : null}
       activeTab={activeTab}
       onTabChange={onTabChange}
     />

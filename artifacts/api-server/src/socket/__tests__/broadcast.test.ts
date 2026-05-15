@@ -40,6 +40,7 @@ function makeRoom(players: Player[], hostId: string, phaseType: "lobby" | "night
         additionalEliminated: [],
         badmouthedPlayerId: null,
       },
+      dayVoteDeadline: Date.now() + 60000,
     };
   } else if (phaseType === "elimination") {
     phase = { type: "elimination", round: 1, event: null };
@@ -59,6 +60,8 @@ function makeRoom(players: Player[], hostId: string, phaseType: "lobby" | "night
     pendingTransition: null,
     createdAt: Date.now(),
     mysteryMode: false,
+    discussionDuration: 60,
+    dayTimer: null,
   };
 }
 

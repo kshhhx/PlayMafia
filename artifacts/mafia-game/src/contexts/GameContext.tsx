@@ -63,13 +63,12 @@ interface GameContextValue {
     priestMode?: "kill" | "investigate";
     journalistTarget2?: string;
   }) => void;
-  startDayVote: () => void;
   submitDayVote: (vote: string) => void;
   pauseGame: () => void;
   resumeGame: () => void;
   endGame: () => void;
-  nextRound: () => void;
   leaveRoom: () => void;
+  setDiscussionDuration: (duration: number) => void;
   restartGame: () => void;
   kickPlayer: (targetPlayerId: string) => void;
   setMysteryMode: (enabled: boolean) => void;
@@ -410,10 +409,6 @@ export function GameProvider({ children }: { children: React.ReactNode }) {
     getSocket().emit("night:action", payload);
   }, []);
 
-  const startDayVote = useCallback(() => {
-    getSocket().emit("day:vote:start");
-  }, []);
-
   const submitDayVote = useCallback((vote: string) => {
     getSocket().emit("day:vote", { vote });
   }, []);
@@ -430,8 +425,8 @@ export function GameProvider({ children }: { children: React.ReactNode }) {
     getSocket().emit("host:end");
   }, []);
 
-  const nextRound = useCallback(() => {
-    getSocket().emit("host:next-round");
+  const setDiscussionDuration = useCallback((duration: number) => {
+    getSocket().emit("lobby:set-discussion-duration", { discussionDuration: duration });
   }, []);
 
   const restartGame = useCallback(() => {
@@ -500,16 +495,15 @@ export function GameProvider({ children }: { children: React.ReactNode }) {
         spectateRoom,
         startGame,
         submitNightAction,
-        startDayVote,
         submitDayVote,
         pauseGame,
         resumeGame,
         endGame,
-        nextRound,
         leaveRoom,
         restartGame,
         kickPlayer,
         setMysteryMode,
+        setDiscussionDuration,
         justBecameHost,
       }}
     >

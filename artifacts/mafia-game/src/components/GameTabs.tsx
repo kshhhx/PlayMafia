@@ -14,7 +14,6 @@ interface GameTabsProps {
   announcements: ReactNode;
   actions: ReactNode;
   identity: ReactNode;
-  hostControls?: ReactNode;
   header?: ReactNode;
   forceTab?: TabId;
   activeTab?: TabId;
@@ -26,7 +25,6 @@ export function GameTabs({
   announcements,
   actions,
   identity,
-  hostControls,
   header,
   forceTab,
   activeTab: controlledTab,
@@ -83,13 +81,6 @@ export function GameTabs({
           {displayTab === "announcements" && announcements}
           {displayTab === "actions" && actions}
           {displayTab === "identity" && identity}
-
-          {/* Host controls always visible at bottom */}
-          {hostControls && (
-            <div className="pt-2 border-t border-[hsl(35_25%_14%)]">
-              {hostControls}
-            </div>
-          )}
         </div>
       </div>
 

@@ -78,11 +78,6 @@ describe("GameTabs", () => {
     expect(screen.queryByText("Night Phase")).not.toBeInTheDocument();
   });
 
-  it("renders host controls at the bottom when provided", () => {
-    renderTabs({ hostControls: <div>Host Controls Area</div> });
-    expect(screen.getByText("Host Controls Area")).toBeInTheDocument();
-  });
-
   it("renders the How to Play button", () => {
     renderTabs();
     expect(screen.getByRole("button", { name: /how to play/i })).toBeInTheDocument();

@@ -1,5 +1,5 @@
+import { useEffect, useRef, useState } from "react";
 import { useGame } from "@/contexts/GameContext";
-import { HostControls } from "@/components/HostControls";
 import { GameTabs, type TabId } from "@/components/GameTabs";
 import { RoleCard } from "@/components/RoleCard";
 import { RolesInPlay } from "@/components/RolesInPlay";
@@ -11,8 +11,36 @@ interface DayPhaseProps {
   onTabChange?: (tab: TabId) => void;
 }
 
+function useCountdown(deadline: number | null | undefined): number | null {
+  const [secondsLeft, setSecondsLeft] = useState<number | null>(null);
+  const rafRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    if (!deadline) {
+      setSecondsLeft(null);
+      return;
+    }
+
+    function tick() {
+      const remaining = Math.max(0, Math.ceil((deadline! - Date.now()) / 1000));
+      setSecondsLeft(remaining);
+      if (remaining > 0) {
+        rafRef.current = requestAnimationFrame(tick);
+      }
+    }
+
+    tick();
+    return () => {
+      if (rafRef.current !== null) cancelAnimationFrame(rafRef.current);
+    };
+  }, [deadline]);
+
+  return secondsLeft;
+}
+
 export function DayPhase({ activeTab, onTabChange }: DayPhaseProps) {
   const { roomState, playerId, myRole, detectiveResults, judgeResults, lawyerResults, journalistResults, priestInvestigateResults, privateNotifications, justBecameHost } = useGame();
+  const secondsLeft = useCountdown(roomState?.dayVoteDeadline);
 
   if (!roomState) return null;
 
@@ -20,7 +48,6 @@ export function DayPhase({ activeTab, onTabChange }: DayPhaseProps) {
   const nightSil = roomState.nightSilenced;
   const board = roomState.suspicionBoard ?? [];
   const me = roomState.players.find((p) => p.id === playerId);
-  const isHost = roomState.hostId === playerId;
   const maxVotes = board.length > 0 ? Math.max(...board.map((e) => e.count), 1) : 1;
 
   const additionalElim = roomState.additionalNightEliminated ?? [];
@@ -327,22 +354,29 @@ export function DayPhase({ activeTab, onTabChange }: DayPhaseProps) {
       {justBecameHost && (
         <div className="noir-card p-3 border-[hsl(43_74%_49%/0.5)] text-center">
           <p className="gold-text text-sm font-semibold">You are now the Host.</p>
-          <p className="text-[hsl(35_15%_45%)] text-sm">Game controls have been passed to you. Open voting when the group is ready.</p>
+          <p className="text-[hsl(35_15%_45%)] text-sm">Game controls have been passed to you.</p>
         </div>
       )}
-      {isHost ? (
-        <div className="space-y-2">
-          <p className="text-[hsl(35_15%_50%)] text-sm">
-            Lead the discussion. When the table is ready, open voting.
-          </p>
-        </div>
-      ) : (
-        <div className="noir-card p-4 text-center">
-          <p className="text-[hsl(35_15%_45%)] text-sm">
-            Discuss. When ready, the host will open voting.
-          </p>
-        </div>
-      )}
+      <div className="noir-card p-4 text-center space-y-3">
+        <p className="text-[hsl(35_15%_45%)] text-sm">
+          Discuss and debate — voting opens automatically.
+        </p>
+        {secondsLeft !== null && secondsLeft > 0 && (
+          <div className="space-y-1">
+            <div className="noir-type text-xs text-[hsl(35_15%_40%)] uppercase tracking-widest">
+              Voting opens in
+            </div>
+            <div className="noir-headline text-4xl gold-text tabular-nums">
+              {secondsLeft}s
+            </div>
+          </div>
+        )}
+        {secondsLeft === 0 && (
+          <div className="noir-type text-xs text-[hsl(43_74%_49%/0.7)] uppercase tracking-widest animate-pulse">
+            Opening voting...
+          </div>
+        )}
+      </div>
     </div>
   );
 
@@ -366,7 +400,6 @@ export function DayPhase({ activeTab, onTabChange }: DayPhaseProps) {
       announcements={announcementsContent}
       actions={actionsContent}
       identity={identityContent}
-      hostControls={isHost ? <HostControls phase="day" /> : null}
       activeTab={activeTab}
       onTabChange={onTabChange}
     />

@@ -51,6 +51,8 @@ export interface RoomPublicState {
   round: number | null;
   paused: boolean;
   mysteryMode: boolean;
+  discussionDuration: number;
+  dayVoteDeadline?: number | null;
   players: PlayerView[];
   spectators: SpectatorView[];
   activeRoles?: Array<{ roleId: RoleId; count: number }>;
@@ -178,6 +180,7 @@ export function buildPlayerRoomState(
     round: null,
     paused: room.paused,
     mysteryMode: room.mysteryMode,
+    discussionDuration: room.discussionDuration,
     players: getPlayerViews(room),
     spectators: getSpectatorViews(room),
     ...(phase.type !== "lobby" && !room.mysteryMode ? { activeRoles: computeActiveRoles(room) } : {}),
@@ -206,6 +209,7 @@ export function buildPlayerRoomState(
 
   if (phase.type === "day") {
     base.round = phase.round;
+    base.dayVoteDeadline = phase.dayVoteDeadline;
     const nr = phase.nightResult;
     base.suspicionBoard = nr.suspicionBoard;
     if (nr.eliminated) {
@@ -326,6 +330,7 @@ export function buildSpectatorRoomState(room: Room): RoomPublicState {
     round: null,
     paused: room.paused,
     mysteryMode: room.mysteryMode,
+    discussionDuration: room.discussionDuration,
     players: getPlayerViews(room),
     spectators: getSpectatorViews(room),
     ...(phase.type !== "lobby" && !room.mysteryMode ? { activeRoles: computeActiveRoles(room) } : {}),
@@ -347,6 +352,7 @@ export function buildSpectatorRoomState(room: Room): RoomPublicState {
 
   if (phase.type === "day") {
     base.round = phase.round;
+    base.dayVoteDeadline = phase.dayVoteDeadline;
     const nr = phase.nightResult;
     base.suspicionBoard = nr.suspicionBoard;
     if (nr.eliminated) {

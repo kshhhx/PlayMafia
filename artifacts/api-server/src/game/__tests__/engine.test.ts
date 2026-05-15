@@ -40,6 +40,8 @@ function makeRoom(players: Player[], hostId: string): Room {
     pendingTransition: null,
     createdAt: Date.now(),
     mysteryMode: false,
+    discussionDuration: 60,
+    dayTimer: null,
   };
 }
 
@@ -257,7 +259,7 @@ describe("resolveDayVote – day vote", () => {
     playerA = makePlayer({ id: "pA", name: "PlayerA", roleId: "bystander" });
     playerB = makePlayer({ id: "pB", name: "PlayerB", roleId: "thug" });
     room = makeRoom([host, playerA, playerB], "host");
-    room.phase = { type: "day", round: 1, nightResult: { eliminated: null, silenced: null, suspicionBoard: [], suspicionVoteBreakdown: [], additionalEliminated: [], badmouthedPlayerId: null } };
+    room.phase = { type: "day", round: 1, nightResult: { eliminated: null, silenced: null, suspicionBoard: [], suspicionVoteBreakdown: [], additionalEliminated: [], badmouthedPlayerId: null }, dayVoteDeadline: Date.now() + 60000 };
   });
 
   it("host is day-voted out → host.isAlive is false", () => {
@@ -466,7 +468,7 @@ describe("resolveDayVote – Judge double-vote", () => {
     const playerA = makePlayer({ id: "pA", name: "PlayerA", roleId: "bystander" });
     const playerB = makePlayer({ id: "pB", name: "PlayerB", roleId: "thug" });
     const room = makeRoom([judge, playerA, playerB], "judge");
-    room.phase = { type: "day", round: 1, nightResult: { eliminated: null, silenced: null, suspicionBoard: [], suspicionVoteBreakdown: [], additionalEliminated: [], badmouthedPlayerId: null } };
+    room.phase = { type: "day", round: 1, nightResult: { eliminated: null, silenced: null, suspicionBoard: [], suspicionVoteBreakdown: [], additionalEliminated: [], badmouthedPlayerId: null }, dayVoteDeadline: Date.now() + 60000 };
 
     const voteRound = buildDayVoteRound(room, 1, [playerA.id, playerB.id]);
     // playerA votes for playerB, playerB votes for playerA (1 each), Judge votes for playerB → playerB gets 3, playerA gets 1
@@ -487,7 +489,7 @@ describe("resolveDayVote – Judge double-vote", () => {
     const judge = makePlayer({ id: "judge", name: "Judge", roleId: "judge" });
     const target = makePlayer({ id: "target", name: "Target", roleId: "thug" });
     const room = makeRoom([judge, target], "judge");
-    room.phase = { type: "day", round: 1, nightResult: { eliminated: null, silenced: null, suspicionBoard: [], suspicionVoteBreakdown: [], additionalEliminated: [], badmouthedPlayerId: null } };
+    room.phase = { type: "day", round: 1, nightResult: { eliminated: null, silenced: null, suspicionBoard: [], suspicionVoteBreakdown: [], additionalEliminated: [], badmouthedPlayerId: null }, dayVoteDeadline: Date.now() + 60000 };
 
     const voteRound = buildDayVoteRound(room, 1, [target.id]);
     voteRound.votes = {
@@ -511,7 +513,7 @@ describe("resolveDayVote – Hypnotist mirroring", () => {
     const victim = makePlayer({ id: "vic", name: "Victim", roleId: "bystander", hypnotizedBy: "hyp" });
     const target = makePlayer({ id: "target", name: "Target", roleId: "thug" });
     const room = makeRoom([hypnotist, victim, target], "hypnotist");
-    room.phase = { type: "day", round: 1, nightResult: { eliminated: null, silenced: null, suspicionBoard: [], suspicionVoteBreakdown: [], additionalEliminated: [], badmouthedPlayerId: null } };
+    room.phase = { type: "day", round: 1, nightResult: { eliminated: null, silenced: null, suspicionBoard: [], suspicionVoteBreakdown: [], additionalEliminated: [], badmouthedPlayerId: null }, dayVoteDeadline: Date.now() + 60000 };
 
     const voteRound = buildDayVoteRound(room, 1, [target.id, hypnotist.id]);
     // Hypnotist votes for target; victim also votes for target (mirrored) → target gets 2 votes
@@ -536,7 +538,7 @@ describe("resolveDayVote – Hypnotist mirroring", () => {
     const playerA = makePlayer({ id: "pA", name: "PlayerA", roleId: "thug" });
     const playerB = makePlayer({ id: "pB", name: "PlayerB", roleId: "bystander" });
     const room = makeRoom([hypnotist, victim, playerA, playerB], "pA");
-    room.phase = { type: "day", round: 1, nightResult: { eliminated: null, silenced: null, suspicionBoard: [], suspicionVoteBreakdown: [], additionalEliminated: [], badmouthedPlayerId: null } };
+    room.phase = { type: "day", round: 1, nightResult: { eliminated: null, silenced: null, suspicionBoard: [], suspicionVoteBreakdown: [], additionalEliminated: [], badmouthedPlayerId: null }, dayVoteDeadline: Date.now() + 60000 };
 
     // Build round — silenced hypnotist is excluded from eligibleVoters
     const voteRound = buildDayVoteRound(room, 1, [playerA.id, playerB.id]);
@@ -980,7 +982,7 @@ describe("Godfather silence → excluded from eligibleVoters in buildDayVoteRoun
 
     resolveNightActions(room, actions);
 
-    room.phase = { type: "day", round: 1, nightResult: { eliminated: null, silenced: null, suspicionBoard: [], suspicionVoteBreakdown: [], additionalEliminated: [], badmouthedPlayerId: null } };
+    room.phase = { type: "day", round: 1, nightResult: { eliminated: null, silenced: null, suspicionBoard: [], suspicionVoteBreakdown: [], additionalEliminated: [], badmouthedPlayerId: null }, dayVoteDeadline: Date.now() + 60000 };
     const voteRound = buildDayVoteRound(room, 1, [mafia.id, godfather.id]);
 
     expect(voteRound.eligibleVoters).not.toContain(victim.id);
@@ -995,7 +997,7 @@ describe("Godfather silence → excluded from eligibleVoters in buildDayVoteRoun
     const playerA = makePlayer({ id: "pA", name: "PlayerA", roleId: "bystander" });
     const playerB = makePlayer({ id: "pB", name: "PlayerB", roleId: "bystander" });
     const room = makeRoom([godfather, victim, playerA, playerB], "pA");
-    room.phase = { type: "day", round: 1, nightResult: { eliminated: null, silenced: null, suspicionBoard: [], suspicionVoteBreakdown: [], additionalEliminated: [], badmouthedPlayerId: null } };
+    room.phase = { type: "day", round: 1, nightResult: { eliminated: null, silenced: null, suspicionBoard: [], suspicionVoteBreakdown: [], additionalEliminated: [], badmouthedPlayerId: null }, dayVoteDeadline: Date.now() + 60000 };
 
     // Without silencing: victim votes for playerA → playerA gets 2, playerB gets 1 → playerA eliminated
     // With silencing:    victim is excluded from eligibleVoters → playerA gets 1 (playerB), playerB gets 1 (playerA) → tie

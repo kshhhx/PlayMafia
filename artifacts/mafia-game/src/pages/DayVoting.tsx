@@ -1,6 +1,5 @@
 import { useState, useEffect } from "react";
 import { useGame } from "@/contexts/GameContext";
-import { HostControls } from "@/components/HostControls";
 import { GameTabs } from "@/components/GameTabs";
 import { RoleCard } from "@/components/RoleCard";
 import { PlayerList } from "@/components/PlayerList";
@@ -18,7 +17,6 @@ export function DayVoting() {
   if (!roomState) return null;
 
   const me = roomState.players.find((p) => p.id === playerId);
-  const isHost = roomState.hostId === playerId;
   const isAlive = me?.isAlive ?? false;
   const isSilenced = me?.isSilenced ?? false;
   const canVote = isAlive && !isSilenced;
@@ -236,7 +234,6 @@ export function DayVoting() {
       announcements={announcementsContent}
       actions={actionsContent}
       identity={identityContent}
-      hostControls={isHost ? <HostControls phase="day-voting" /> : null}
     />
   );
 }

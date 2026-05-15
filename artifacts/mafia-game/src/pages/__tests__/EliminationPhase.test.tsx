@@ -19,10 +19,6 @@ vi.mock("@/lib/audio", () => ({
   playGameEnd: vi.fn(),
 }));
 
-vi.mock("@/components/HostControls", () => ({
-  HostControls: () => <div data-testid="host-controls" />,
-}));
-
 import { useGame } from "@/contexts/GameContext";
 
 const mockUseGame = vi.mocked(useGame);
@@ -119,22 +115,6 @@ describe("EliminationPhase", () => {
     render(<EliminationPhase />);
     expect(screen.getByText(/no elimination/i)).toBeInTheDocument();
     expect(screen.getByText(/vote was tied/i)).toBeInTheDocument();
-  });
-
-  it("shows host controls when the current player is the host", () => {
-    mockUseGame.mockReturnValue(
-      makeGameContextValue({
-        roomState: eliminationRoomState,
-        playerId: "host-1",
-      }) as ReturnType<typeof useGame>
-    );
-    render(<EliminationPhase />);
-    expect(screen.getByTestId("host-controls")).toBeInTheDocument();
-  });
-
-  it("does not show host controls for non-host players", () => {
-    render(<EliminationPhase />);
-    expect(screen.queryByTestId("host-controls")).not.toBeInTheDocument();
   });
 
   it("shows host transfer notice when justBecameHost is true", () => {

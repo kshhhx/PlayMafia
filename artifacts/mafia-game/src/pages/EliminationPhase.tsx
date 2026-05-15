@@ -1,13 +1,11 @@
 import { useGame } from "@/contexts/GameContext";
-import { HostControls } from "@/components/HostControls";
 import { getRoleDisplayName } from "@/lib/utils";
 
 export function EliminationPhase() {
-  const { roomState, playerId, justBecameHost } = useGame();
+  const { roomState, justBecameHost } = useGame();
 
   if (!roomState) return null;
 
-  const isHost = roomState.hostId === playerId;
   const event = roomState.eliminationEvent;
   const eliminationRoleId = roomState.eliminationRoleId;
   const mysteryMode = roomState.mysteryMode;
@@ -80,12 +78,6 @@ export function EliminationPhase() {
           </div>
         )}
 
-        {/* Host controls */}
-        {isHost && (
-          <div className="w-full">
-            <HostControls phase="elimination" />
-          </div>
-        )}
       </div>
     </div>
   );

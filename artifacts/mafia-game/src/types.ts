@@ -74,6 +74,8 @@ export interface RoomPublicState {
   round: number | null;
   paused: boolean;
   mysteryMode: boolean;
+  discussionDuration: number;
+  dayVoteDeadline?: number | null;
   players: PlayerView[];
   spectators: SpectatorView[];
 

@@ -97,6 +97,8 @@ export function registerHandlers(io: Server, socket: Socket): void {
           pendingTransition: null,
           createdAt: Date.now(),
           mysteryMode: true,
+          discussionDuration: 60,
+          dayTimer: null,
         };
 
         setRoom(room);
@@ -599,6 +601,59 @@ export function registerHandlers(io: Server, socket: Socket): void {
     }
   );
 
+  socket.on(
+    CLIENT_EVENTS.LOBBY_SET_DISCUSSION_DURATION,
+    (data: { discussionDuration: number }, callback?: (res: unknown) => void) => {
+      try {
+        const sessionId = socket.data.sessionId as string;
+        const found = getPlayerBySession(sessionId);
+        if (!found) {
+          const msg = "Not in a room";
+          sendError(socket, msg);
+          if (callback) callback({ ok: false, error: msg });
+          return;
+        }
+
+        const { room, player } = found;
+
+        if (player.id !== room.hostId) {
+          const msg = "Only the host can change discussion duration";
+          sendError(socket, msg);
+          if (callback) callback({ ok: false, error: msg });
+          return;
+        }
+
+        if (room.phase.type !== "lobby") {
+          const msg = "Can only change discussion duration in the lobby";
+          sendError(socket, msg);
+          if (callback) callback({ ok: false, error: msg });
+          return;
+        }
+
+        const valid = [30, 60, 90, 120];
+        const duration = Number(data?.discussionDuration);
+        if (!valid.includes(duration)) {
+          const msg = "Invalid discussion duration";
+          sendError(socket, msg);
+          if (callback) callback({ ok: false, error: msg });
+          return;
+        }
+
+        room.discussionDuration = duration;
+
+        logger.info({ code: room.code, discussionDuration: duration }, "Discussion duration updated");
+
+        broadcastRoomState(io, room);
+
+        if (callback) callback({ ok: true });
+      } catch (err) {
+        logger.error({ err }, "lobby:set-discussion-duration error");
+        sendError(socket, "Failed to update discussion duration");
+        if (callback) (callback as (r: unknown) => void)({ ok: false, error: "Failed to update discussion duration" });
+      }
+    }
+  );
+
   socket.on(CLIENT_EVENTS.GAME_START, (callback?: (res: unknown) => void) => {
     try {
       const sessionId = socket.data.sessionId as string;
@@ -874,66 +929,6 @@ export function registerHandlers(io: Server, socket: Socket): void {
   );
 
   socket.on(
-    CLIENT_EVENTS.DAY_VOTE_START,
-    (callback?: (res: unknown) => void) => {
-      try {
-        const sessionId = socket.data.sessionId as string;
-        const found = getPlayerBySession(sessionId);
-        if (!found) {
-          const msg = "Not in a room";
-          sendError(socket, msg);
-          if (callback) callback({ ok: false, error: msg });
-          return;
-        }
-
-        const { room, player } = found;
-
-        if (room.paused) {
-          const msg = "Game is paused";
-          sendError(socket, msg);
-          if (callback) callback({ ok: false, error: msg });
-          return;
-        }
-
-        if (player.id !== room.hostId) {
-          const msg = "Only the host can start voting";
-          sendError(socket, msg);
-          if (callback) callback({ ok: false, error: msg });
-          return;
-        }
-
-        if (room.phase.type !== "day") {
-          const msg = "Not day phase";
-          sendError(socket, msg);
-          if (callback) callback({ ok: false, error: msg });
-          return;
-        }
-
-        const round = room.phase.round;
-        const eligibleTargets = getAlivePlayers(room).map((p) => p.id);
-        const voteRound = buildDayVoteRound(room, 1, eligibleTargets);
-
-        room.phase = { type: "day-voting", round, voteRound };
-
-        logger.info({ code: room.code, round }, "Day voting started");
-
-        broadcastRoomState(io, room);
-        io.to(room.code).emit(SERVER_EVENTS.DAY_VOTE_OPENED, {});
-        if (callback) callback({ ok: true });
-
-        if (voteRound.eligibleVoters.length === 0) {
-          logger.info({ code: room.code, round }, "No eligible voters — auto-resolving day vote");
-          resolveDayVoteRound(io, room);
-        }
-      } catch (err) {
-        logger.error({ err }, "day:vote:start error");
-        sendError(socket, "Failed to start voting");
-        if (callback) (callback as (r: unknown) => void)({ ok: false, error: "Failed to start voting" });
-      }
-    }
-  );
-
-  socket.on(
     CLIENT_EVENTS.DAY_VOTE,
     (data: { vote: string }, callback?: (res: unknown) => void) => {
       try {
@@ -1083,6 +1078,12 @@ export function registerHandlers(io: Server, socket: Socket): void {
           startNightPhase(io, room, pending.round);
         } else if (pending.type === "to-end") {
           endGame(io, room, pending.winner);
+        } else if (pending.type === "to-day-voting") {
+          if (room.phase.type === "day" && room.phase.round === pending.round) {
+            openDayVoting(io, room, pending.round);
+          } else {
+            broadcastRoomState(io, room);
+          }
         }
       } else {
         broadcastRoomState(io, room);
@@ -1115,60 +1116,6 @@ export function registerHandlers(io: Server, socket: Socket): void {
       if (callback) callback({ ok: true });
     } catch (err) {
       logger.error({ err }, "host:end error");
-    }
-  });
-
-  socket.on(CLIENT_EVENTS.HOST_NEXT_ROUND, (callback?: (res: unknown) => void) => {
-    try {
-      const sessionId = socket.data.sessionId as string;
-      const found = getPlayerBySession(sessionId);
-      if (!found) {
-        if (callback) callback({ ok: false, error: "Not in a room" });
-        return;
-      }
-
-      const { room, player } = found;
-
-      if (player.id !== room.hostId) {
-        if (callback) callback({ ok: false, error: "Not host" });
-        return;
-      }
-
-      if (room.paused) {
-        if (callback) callback({ ok: false, error: "Game is paused" });
-        return;
-      }
-
-      if (room.phase.type === "night") {
-        const round = room.phase.round;
-        resolveNight(io, room);
-        logger.info({ code: room.code, round }, "Host advanced from night phase");
-        if (callback) callback({ ok: true });
-        return;
-      }
-
-      if (room.phase.type === "elimination") {
-        const round = room.phase.round;
-        const pending = room.pendingTransition;
-        room.pendingTransition = null;
-
-        if (pending?.type === "to-end") {
-          endGame(io, room, pending.winner);
-        } else {
-          startNightPhase(io, room, round + 1);
-        }
-
-        logger.info({ code: room.code, round }, "Host advanced from elimination phase");
-        if (callback) callback({ ok: true });
-        return;
-      }
-
-      const msg = "Cannot advance: game is not in night or elimination phase";
-      sendError(socket, msg);
-      if (callback) callback({ ok: false, error: msg });
-    } catch (err) {
-      logger.error({ err }, "host:next-round error");
-      if (callback) (callback as (r: unknown) => void)({ ok: false, error: "Failed to advance round" });
     }
   });
 
@@ -1330,12 +1277,44 @@ function resolveNight(io: Server, room: Room): void {
     return;
   }
 
-  room.phase = { type: "day", round, nightResult };
+  const dayVoteDeadline = Date.now() + room.discussionDuration * 1000;
+  room.phase = { type: "day", round, nightResult, dayVoteDeadline };
+
+  if (room.dayTimer) {
+    clearTimeout(room.dayTimer);
+    room.dayTimer = null;
+  }
+  const discussionMs = room.discussionDuration * 1000;
+  room.dayTimer = setTimeout(() => {
+    const currentRoom = getRoom(room.code);
+    if (!currentRoom || currentRoom.phase.type !== "day") return;
+    currentRoom.dayTimer = null;
+    const currentRound = currentRoom.phase.round;
+    if (currentRoom.paused) {
+      currentRoom.pendingTransition = { type: "to-day-voting", round: currentRound };
+      logger.info({ code: currentRoom.code, round: currentRound }, "Day timer fired while paused — queued to-day-voting");
+      return;
+    }
+    openDayVoting(io, currentRoom, currentRound);
+  }, discussionMs);
 
   logger.info({ code: room.code, round }, "Day phase started");
 
   broadcastRoomState(io, room);
   io.to(room.code).emit(SERVER_EVENTS.DAY_START, { round, nightResult });
+}
+
+function openDayVoting(io: Server, room: Room, round: number): void {
+  const eligibleTargets = getAlivePlayers(room).map((p) => p.id);
+  const voteRound = buildDayVoteRound(room, 1, eligibleTargets);
+  room.phase = { type: "day-voting", round, voteRound };
+  logger.info({ code: room.code, round }, "Day voting opened automatically");
+  broadcastRoomState(io, room);
+  io.to(room.code).emit(SERVER_EVENTS.DAY_VOTE_OPENED, {});
+  if (voteRound.eligibleVoters.length === 0) {
+    logger.info({ code: room.code, round }, "No eligible voters — auto-resolving day vote");
+    resolveDayVoteRound(io, room);
+  }
 }
 
 function resolveDayVoteRound(io: Server, room: Room): void {
@@ -1427,6 +1406,11 @@ function resolveDayVoteRound(io: Server, room: Room): void {
 }
 
 function endGame(io: Server, room: Room, winner: "civilian" | "mafia"): void {
+  if (room.dayTimer) {
+    clearTimeout(room.dayTimer);
+    room.dayTimer = null;
+  }
+
   const roles: Record<string, RoleId> = {};
   for (const [id, player] of room.players.entries()) {
     if (player.roleId) roles[id] = player.roleId;
@@ -1441,6 +1425,11 @@ function endGame(io: Server, room: Room, winner: "civilian" | "mafia"): void {
 }
 
 function endGameAndReturnToLobby(io: Server, room: Room): void {
+  if (room.dayTimer) {
+    clearTimeout(room.dayTimer);
+    room.dayTimer = null;
+  }
+
   for (const player of room.players.values()) {
     player.roleId = null;
     player.isAlive = true;
